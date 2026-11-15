@@ -14,14 +14,14 @@ import java.nio.charset.StandardCharsets;
 @Service
 public class TemplatePreviewService {
 
-    private final InvitationTemplateRepository templateRepository;
+    private final TemplateService templateService;
     private final SvgTemplateRenderer svgTemplateRenderer;
 
     public TemplatePreviewService(
-            InvitationTemplateRepository templateRepository,
+            TemplateService templateService,
             SvgTemplateRenderer svgTemplateRenderer) {
 
-        this.templateRepository = templateRepository;
+        this.templateService = templateService;
         this.svgTemplateRenderer = svgTemplateRenderer;
     }
 
@@ -29,11 +29,7 @@ public class TemplatePreviewService {
     public byte[] generatePreview(String templateCode) throws Exception {
 
         // 1. Validate template against database
-        InvitationTemplate template = templateRepository
-                .findByTemplateCodeAndActiveTrue(templateCode)
-                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.BAD_REQUEST, "Invalid or inactive template"
-                ));
+        InvitationTemplate template = templateService.requireAvailableActiveTemplate(templateCode);
 
         // 2. Generate SVG with sample data
         String svg = svgTemplateRenderer.renderPreview(

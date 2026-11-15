@@ -25,7 +25,7 @@ public class InvitationService {
 
     private final CustomerRepository customerRepository;
     private final WeddingEventRepository eventRepository;
-    private final InvitationTemplateRepository templateRepository;
+    private final TemplateService templateService;
     private final InvitationRepository invitationRepository;
     private final InvitationRenderer renderer;
     private final Path storagePath;
@@ -34,7 +34,7 @@ public class InvitationService {
     public InvitationService(
             CustomerRepository customerRepository,
             WeddingEventRepository eventRepository,
-            InvitationTemplateRepository templateRepository,
+            TemplateService templateService,
             InvitationRepository invitationRepository,
             InvitationRenderer renderer,
             CurrentCustomer currentCustomer,
@@ -42,7 +42,7 @@ public class InvitationService {
 
         this.customerRepository = customerRepository;
         this.eventRepository = eventRepository;
-        this.templateRepository = templateRepository;
+        this.templateService = templateService;
         this.invitationRepository = invitationRepository;
         this.renderer = renderer;
         this.currentCustomer = currentCustomer;
@@ -57,10 +57,7 @@ public class InvitationService {
 
         Customer customer = customerRepository.getReferenceById(currentCustomer.customerId());
 
-        InvitationTemplate template = templateRepository
-                .findByTemplateCodeAndActiveTrue(request.templateCode())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Invalid or inactive template"));
+        InvitationTemplate template = templateService.requireAvailableActiveTemplate(request.templateCode());
 
         WeddingEvent event = new WeddingEvent(
                 customer,

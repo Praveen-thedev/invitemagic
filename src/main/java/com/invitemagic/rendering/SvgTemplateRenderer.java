@@ -6,11 +6,21 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import org.apache.batik.transcoder.TranscoderInput;
+import org.apache.batik.transcoder.TranscoderOutput;
+import org.apache.batik.transcoder.image.PNGTranscoder;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 @Component
 public class SvgTemplateRenderer {
+
+    // Classpath assets are immutable for the lifetime of this application instance.
+    private final ConcurrentMap<String, Boolean> validatedResources = new ConcurrentHashMap<>();
 
     private static final Pattern PLACEHOLDER =
             Pattern.compile("\\{\\{([A-Z_]+)}}");
@@ -77,8 +87,22 @@ public class SvgTemplateRenderer {
             );
 
     public boolean isTemplateAvailable(String templateCode) {
+        if (templateCode == null || !TEMPLATE_RESOURCES.containsKey(templateCode)) return false;
+        return validatedResources.computeIfAbsent(templateCode, this::validateResource);
+    }
+
+    private boolean validateResource(String templateCode) {
         String path = TEMPLATE_RESOURCES.get(templateCode);
-        return path != null && new ClassPathResource(path).exists();
+        if (!new ClassPathResource(path).exists()) return false;
+        // Exercise the same substitution/escaping and Batik pipeline as previews.
+        // No caller-supplied path is ever resolved, and the cache is bounded by the allowlist.
+        try (var input = new ByteArrayInputStream(renderPreview(templateCode).getBytes(StandardCharsets.UTF_8));
+             var output = new ByteArrayOutputStream()) {
+            new PNGTranscoder().transcode(new TranscoderInput(input), new TranscoderOutput(output));
+            return output.size() > 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String loadTemplate(String templateCode) {

@@ -6,9 +6,8 @@ import com.invitemagic.event.WeddingEventRepository;
 import com.invitemagic.invitation.dto.InvitationDetailResponse;
 import com.invitemagic.invitation.dto.UpdateInvitationRequest;
 import com.invitemagic.rendering.InvitationRenderer;
-import com.invitemagic.rendering.SvgTemplateRenderer;
 import com.invitemagic.template.InvitationTemplate;
-import com.invitemagic.template.InvitationTemplateRepository;
+import com.invitemagic.template.TemplateService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,17 +36,16 @@ public class InvitationEditingService {
     private final InvitationRepository invitations;
     private final WeddingEventRepository events;
     private final CustomerRepository customers;
-    private final InvitationTemplateRepository templates;
+    private final TemplateService templates;
     private final InvitationRenderer renderer;
-    private final SvgTemplateRenderer svgTemplates;
     private final InvitationService invitationService;
     private final PlatformTransactionManager transactionManager;
     private final Path storage;
     private final CurrentCustomer currentCustomer;
 
     public InvitationEditingService(InvitationRepository invitations, WeddingEventRepository events,
-            CustomerRepository customers, InvitationTemplateRepository templates,
-            InvitationRenderer renderer, SvgTemplateRenderer svgTemplates, InvitationService invitationService,
+            CustomerRepository customers, TemplateService templates,
+            InvitationRenderer renderer, InvitationService invitationService,
             PlatformTransactionManager transactionManager,
             CurrentCustomer currentCustomer,
             @Value("${app.storage.location}") String storageLocation) {
@@ -56,7 +54,6 @@ public class InvitationEditingService {
         this.customers = customers;
         this.templates = templates;
         this.renderer = renderer;
-        this.svgTemplates = svgTemplates;
         this.invitationService = invitationService;
         this.transactionManager = transactionManager;
         this.currentCustomer = currentCustomer;
@@ -152,12 +149,7 @@ public class InvitationEditingService {
     }
 
     private InvitationTemplate activeTemplate(String code) {
-        InvitationTemplate template = templates.findByTemplateCodeAndActiveTrue(code)
-                .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "Invalid or inactive template: " + code));
-        if (!svgTemplates.isTemplateAvailable(code)) {
-            throw error(HttpStatus.BAD_REQUEST, "Template design is unavailable: " + code);
-        }
-        return template;
+        return templates.requireAvailableActiveTemplate(code);
     }
 
     private static void verifyFile(Path actual, Path expected) throws IOException {

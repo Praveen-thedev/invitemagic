@@ -1,10 +1,7 @@
 package com.invitemagic.invitation;
 
-import com.invitemagic.customer.*;
-import com.invitemagic.event.*;
 import com.invitemagic.invitation.dto.*;
-import com.invitemagic.rendering.InvitationRenderer;
-import com.invitemagic.template.*;
+import com.invitemagic.invitation.generation.InvitationGenerationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,82 +20,32 @@ import com.invitemagic.auth.CurrentCustomer;
 @Service
 public class InvitationService {
 
-    private final CustomerRepository customerRepository;
-    private final WeddingEventRepository eventRepository;
-    private final TemplateService templateService;
     private final InvitationRepository invitationRepository;
-    private final InvitationRenderer renderer;
+    private final InvitationGenerationService generation;
     private final Path storagePath;
     private final CurrentCustomer currentCustomer;
 
     public InvitationService(
-            CustomerRepository customerRepository,
-            WeddingEventRepository eventRepository,
-            TemplateService templateService,
             InvitationRepository invitationRepository,
-            InvitationRenderer renderer,
             CurrentCustomer currentCustomer,
+            InvitationGenerationService generation,
             @Value("${app.storage.location}") String storageLocation) {
 
-        this.customerRepository = customerRepository;
-        this.eventRepository = eventRepository;
-        this.templateService = templateService;
         this.invitationRepository = invitationRepository;
-        this.renderer = renderer;
+        this.generation = generation;
         this.currentCustomer = currentCustomer;
         this.storagePath = Path.of(storageLocation)
                 .toAbsolutePath()
                 .normalize();
     }
 
-    @Transactional(rollbackFor = Exception.class)
     public InvitationResponse createInvitation(
             CreateInvitationRequest request) throws Exception {
+        return generation.create(request,null);
+    }
 
-        Customer customer = customerRepository.getReferenceById(currentCustomer.customerId());
-
-        InvitationTemplate template = templateService.requireAvailableActiveTemplate(request.templateCode());
-
-        WeddingEvent event = new WeddingEvent(
-                customer,
-                request.brideName(),
-                request.groomName(),
-                request.weddingDate(),
-                request.venue(),
-                request.city()
-        );
-
-        event = eventRepository.save(event);
-
-       // Invitation invitation = invitationRepository.save(new Invitation(event, template));
-        Invitation invitation = new Invitation(event, template);
-        invitation.setStatus("PROCESSING");
-
-        invitation = invitationRepository.saveAndFlush(invitation);
-
-        InvitationRenderer.GeneratedFiles files = renderer.render(
-                event,
-                invitation.getId(),
-                template.getTemplateCode(),
-                storagePath
-        );
-
-        invitation.setFiles(
-                files.png().toString(),
-                files.pdf().toString()
-        );
-        invitation.setStatus("GENERATED");
-
-        invitationRepository.save(invitation);
-
-        Long id = invitation.getId();
-
-        return new InvitationResponse(
-                id,
-                "GENERATED",
-                "/api/v1/invitations/" + id + "/image",
-                "/api/v1/invitations/" + id + "/pdf"
-        );
+    public InvitationResponse createInvitation(CreateInvitationRequest request,String key) {
+        return generation.create(request,key);
     }
 
     @Transactional(readOnly = true)
@@ -121,15 +68,16 @@ public class InvitationService {
 
     InvitationDetailResponse toDetailResponse(Invitation invitation) {
         String baseUrl = "/api/v1/invitations/" + invitation.getId();
+        boolean ready="GENERATED".equals(invitation.getStatus());
         return new InvitationDetailResponse(
                 invitation.getId(),
                 invitation.getEvent().getId(),
                 invitation.getTemplate().getTemplateCode(),
                 invitation.getTemplate().getTemplateName(),
                 invitation.getStatus(),
-                invitation.getPngPath() == null || invitation.getPngPath().isBlank()
+                !ready || invitation.getPngPath() == null || invitation.getPngPath().isBlank()
                         ? null : baseUrl + "/image",
-                invitation.getPdfPath() == null || invitation.getPdfPath().isBlank()
+                !ready || invitation.getPdfPath() == null || invitation.getPdfPath().isBlank()
                         ? null : baseUrl + "/pdf",
                 invitation.getCreatedAt());
     }
@@ -141,6 +89,9 @@ public class InvitationService {
                 .findByIdAndEventCustomerId(invitationId, currentCustomer.customerId())
                 .orElseThrow(() -> currentCustomer.notFound(invitationId));
 
+        if (!"GENERATED".equals(invitation.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"File is not available");
+        }
         String filePath = switch (type) {
             case "image" -> invitation.getPngPath();
             case "pdf" -> invitation.getPdfPath();

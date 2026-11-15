@@ -18,7 +18,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -28,6 +29,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -35,7 +37,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @ContextConfiguration(initializers = AuthTestInitializer.class)
-@Transactional
 class TemplateCatalogIntegrityTests {
     @TempDir static Path storage;
     @DynamicPropertySource static void storage(DynamicPropertyRegistry properties) {
@@ -46,18 +47,32 @@ class TemplateCatalogIntegrityTests {
     @Autowired JsonMapper json;
     @Autowired InvitationRepository invitations;
     @Autowired SvgTemplateRenderer renderer;
+    @Autowired PlatformTransactionManager manager;
     private MockMvc mvc;
+    private TransactionTemplate tx;
+    private Long customerId;
+    private final List<Long> templateFixtures=new ArrayList<>();
 
     @BeforeEach void setUp() {
         // Endpoint/renderer integration; real bearer and ownership filters are covered by the auth suite.
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
-        Customer customer = new Customer(UUID.randomUUID().toString().replace("-", "").substring(0, 15));
-        em.persist(customer);
-        AuthTestInitializer.authenticate(customer.getId());
+        tx=new TransactionTemplate(manager);
+        customerId=tx.execute(status->{
+            Customer customer=new Customer(UUID.randomUUID().toString().replace("-", "").substring(0,15));
+            em.persist(customer); return customer.getId();
+        });
+        AuthTestInitializer.authenticate(customerId);
     }
 
     @AfterEach void clearAuthentication() {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        tx.executeWithoutResult(status->{
+            em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customerId).executeUpdate();
+            em.createQuery("delete from Invitation i where i.event.customer.id=:id").setParameter("id",customerId).executeUpdate();
+            em.createQuery("delete from WeddingEvent e where e.customer.id=:id").setParameter("id",customerId).executeUpdate();
+            em.remove(em.getReference(Customer.class,customerId));
+            for(Long id:templateFixtures) em.remove(em.getReference(InvitationTemplate.class,id));
+        });
     }
 
     @Test void everyAdvertisedTemplateProducesRealPreviewPngAndPdf() throws Exception {
@@ -92,7 +107,6 @@ class TemplateCatalogIntegrityTests {
     @Test void unavailableAndInactiveDesignsAreHiddenAndRejectedBeforeCreation() throws Exception {
         String unsupported = fixture(true);
         String inactive = fixture(false);
-        em.flush();
         String catalog = mvc.perform(get("/api/v1/templates")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         for (String code : List.of(unsupported, inactive, "ROYAL_MAROON", "BOTANICAL", "DOES_NOT_EXIST")) {
@@ -114,7 +128,7 @@ class TemplateCatalogIntegrityTests {
         template.setTemplateName(code);
         template.setCategory("WEDDING");
         template.setActive(active);
-        em.persist(template);
+        tx.executeWithoutResult(status->{em.persist(template); templateFixtures.add(template.getId());});
         return code;
     }
 

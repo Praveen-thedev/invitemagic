@@ -115,6 +115,7 @@ class AuthenticationAuthorizationTests {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(status -> {
             for (Long customer : customerFixtures) {
+                em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customer).executeUpdate();
                 em.createQuery("delete from InvitationRsvp r where r.invitation.event.customer.id = :id").setParameter("id",customer).executeUpdate();
                 em.createNativeQuery("delete s from invitation_rsvp_settings s join invitations i on i.id=s.invitation_id join wedding_events e on e.id=i.event_id where e.customer_id=:id")
                         .setParameter("id",customer).executeUpdate();

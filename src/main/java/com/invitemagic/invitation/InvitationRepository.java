@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface InvitationRepository
         extends JpaRepository<Invitation, Long> {
+    boolean existsByPngPathOrPdfPath(String pngPath,String pdfPath);
     @Override
     @EntityGraph(attributePaths = {"event", "template"})
     Page<Invitation> findAll(Pageable pageable);

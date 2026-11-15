@@ -35,7 +35,7 @@ class InvitationManagementTests {
         com.invitemagic.auth.CurrentCustomer current = mock(com.invitemagic.auth.CurrentCustomer.class);
         when(current.customerId()).thenReturn(42L);
         when(current.notFound(anyLong())).thenReturn(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
-        service = new InvitationService(null, null, null, repository, null, current, "uploads");
+        service = new InvitationService(repository, current, null, "uploads");
         mvc = MockMvcBuilders.standaloneSetup(new InvitationController(service)).build();
     }
 

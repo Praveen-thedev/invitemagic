@@ -3,6 +3,13 @@ import {api,ApiError,blob,frontendShare,request,session} from './client';
 const ok=(body:unknown,status=200)=>new Response(status===204?null:JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
 beforeEach(()=>{session.set(null);session.onExpired(null);});
 describe('real HTTP contracts',()=>{
+  it('sends the same creation key across retries and accepts a processing acknowledgement',async()=>{
+    session.set('jwt');const fetcher=vi.fn().mockImplementation(()=>Promise.resolve(ok({invitationId:7,status:'PROCESSING',pngUrl:null,pdfUrl:null},202)));vi.stubGlobal('fetch',fetcher);
+    const body={brideName:'Riya',groomName:'Arjun',weddingDate:'2099-02-15',venue:'Palace',city:'Delhi',templateCode:'ROYAL_GOLD'};
+    const key=crypto.randomUUID();expect((await api.create(body,key)).status).toBe('PROCESSING');await api.create(body,key);
+    expect(fetcher.mock.calls[0][1].headers.get('Idempotency-Key')).toBe(key);expect(fetcher.mock.calls[1][1].headers.get('Idempotency-Key')).toBe(key);
+    expect(fetcher.mock.calls[0][1].body).toBe(fetcher.mock.calls[1][1].body);
+  });
   it('serializes registration using backend field names and never attaches auth',async()=>{
     const fetcher=vi.fn().mockResolvedValue(ok({id:1,displayName:'Riya',role:'CUSTOMER'}));vi.stubGlobal('fetch',fetcher);
     const body={login:'riya@example.test',displayName:'Riya',phoneNumber:'9876543210',password:'long-secret-password'};

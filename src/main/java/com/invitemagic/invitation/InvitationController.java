@@ -29,14 +29,17 @@ public class InvitationController {
 
     @PostMapping
     public ResponseEntity<InvitationResponse> create(
-            @Valid @RequestBody CreateInvitationRequest request)
+            @Valid @RequestBody CreateInvitationRequest request,
+            @RequestHeader(value="Idempotency-Key",required=false) String key)
             throws Exception {
 
         InvitationResponse response =
-                invitationService.createInvitation(request);
+                key==null ? invitationService.createInvitation(request) : invitationService.createInvitation(request,key);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(response);
+        var result=ResponseEntity.status("GENERATED".equals(response.status())?HttpStatus.CREATED:HttpStatus.ACCEPTED)
+                .header(HttpHeaders.LOCATION,"/api/v1/invitations/"+response.invitationId());
+        if (!"GENERATED".equals(response.status())) result.header(HttpHeaders.RETRY_AFTER,"5");
+        return result.body(response);
     }
 
     @GetMapping

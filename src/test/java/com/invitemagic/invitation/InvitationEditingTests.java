@@ -122,6 +122,7 @@ class InvitationEditingTests {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(status -> {
             if (customerId != null) {
+                em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customerId).executeUpdate();
                 em.createQuery("select i from Invitation i where i.event.customer.id = :customer", Invitation.class)
                         .setParameter("customer", customerId).getResultList().forEach(em::remove);
                 em.flush();
@@ -367,12 +368,11 @@ class InvitationEditingTests {
 
     @Test
     void existingCreationCatalogPreviewListingDetailsAndDownloadsStillWork() throws Exception {
-        doAnswer(call -> generated(call.getArgument(1), call.getArgument(3)))
+        // Initial generation now validates real PNG/PDF contents, not just nonempty test bytes.
+        doAnswer(call -> new InvitationRenderer(svg).render(call.getArgument(0),call.getArgument(1),call.getArgument(2),call.getArgument(3)))
                 .when(renderer).render(any(), anyLong(), anyString(), any());
-        // Reuse our customer's phone number so fixture cleanup covers the created invitation/event.
-        String phone = tx.execute(status -> em.createQuery("select c.phoneNumber from Customer c where c.id = :id", String.class)
-                .setParameter("id", customerId).getSingleResult());
-        var created = invitations.createInvitation(new CreateInvitationRequest(phone, "Ignored existing customer",
+        // Ownership comes from the authenticated principal. The optional legacy phone must still satisfy the DTO contract.
+        var created = invitations.createInvitation(new CreateInvitationRequest(null, "Ignored existing customer",
                 "Ananya", "Arjun", LocalDate.of(2099, 2, 15), "Palace", "Delhi", "ROYAL_GOLD"));
         assertNotEquals(id, created.invitationId());
         mvc.perform(get("/api/v1/templates")).andExpect(status().isOk());

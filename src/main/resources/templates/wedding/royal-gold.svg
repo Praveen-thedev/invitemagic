@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1080" height="1350"
+     viewBox="0 0 1080 1350">
+
+  <defs>
+    <linearGradient id="background" x1="0" y1="0"
+                    x2="1" y2="1">
+      <stop offset="0%" stop-color="#fffaf0"/>
+      <stop offset="100%" stop-color="#efdfbd"/>
+    </linearGradient>
+
+    <linearGradient id="gold" x1="0" y1="0"
+                    x2="1" y2="1">
+      <stop offset="0%" stop-color="#e8c879"/>
+      <stop offset="50%" stop-color="#a47a32"/>
+      <stop offset="100%" stop-color="#e8c879"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1080" height="1350" fill="url(#background)"/>
+
+  <!-- Outer frame -->
+  <rect x="35" y="35" width="1010" height="1280"
+        rx="28" fill="none"
+        stroke="url(#gold)" stroke-width="6"/>
+
+  <rect x="55" y="55" width="970" height="1240"
+        rx="20" fill="none"
+        stroke="#c5a15d" stroke-width="2"/>
+
+  <!-- Decorative corner ornaments -->
+  <g fill="none" stroke="#b58b45" stroke-width="3">
+    <circle cx="90" cy="90" r="18"/>
+    <circle cx="990" cy="90" r="18"/>
+    <circle cx="90" cy="1260" r="18"/>
+    <circle cx="990" cy="1260" r="18"/>
+    <path d="M90 65 L90 115 M65 90 L115 90"/>
+    <path d="M990 65 L990 115 M965 90 L1015 90"/>
+  </g>
+
+  <!-- Heading -->
+  <text x="540" y="205" text-anchor="middle"
+        font-family="serif" font-size="38"
+        letter-spacing="4" fill="#8a6123">
+    TOGETHER WITH THEIR FAMILIES
+  </text>
+
+  <text x="540" y="330" text-anchor="middle"
+        font-family="serif" font-size="76"
+        font-weight="bold" fill="#702c2c">
+    Wedding Invitation
+  </text>
+
+  <path d="M330 380 Q540 420 750 380"
+        fill="none" stroke="#b58b45" stroke-width="3"/>
+
+  <!-- Bride -->
+  <text x="540" y="515" text-anchor="middle"
+        font-family="serif" font-size="82"
+        fill="#8a6123">
+    {{BRIDE_NAME}}
+  </text>
+
+  <!-- And -->
+  <text x="540" y="625" text-anchor="middle"
+        font-family="serif" font-size="58"
+        fill="#702c2c">
+    &amp;
+  </text>
+
+  <!-- Groom -->
+  <text x="540" y="745" text-anchor="middle"
+        font-family="serif" font-size="82"
+        fill="#8a6123">
+    {{GROOM_NAME}}
+  </text>
+
+  <path d="M330 805 Q540 845 750 805"
+        fill="none" stroke="#b58b45" stroke-width="3"/>
+
+  <!-- Invitation message -->
+  <text x="540" y="910" text-anchor="middle"
+        font-family="serif" font-size="36"
+        fill="#5e4630">
+    Request the pleasure of your company
+  </text>
+
+  <!-- Wedding date -->
+  <text x="540" y="1010" text-anchor="middle"
+        font-family="serif" font-size="46"
+        font-weight="bold" fill="#702c2c">
+    {{WEDDING_DATE}}
+  </text>
+
+  <!-- Venue -->
+  <text x="540" y="1100" text-anchor="middle"
+        font-family="serif" font-size="35"
+        fill="#5e4630">
+    {{VENUE}}
+  </text>
+
+  <!-- Footer -->
+  <text x="540" y="1205" text-anchor="middle"
+        font-family="serif" font-size="32"
+        fill="#8a6123">
+    With love and blessings
+  </text>
+
+</svg>

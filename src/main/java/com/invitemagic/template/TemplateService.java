@@ -2,7 +2,6 @@ package com.invitemagic.template;
 
 import com.invitemagic.template.dto.TemplateResponse;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import com.invitemagic.rendering.SvgTemplateRenderer;
@@ -12,20 +11,18 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class TemplateService {
 
-    private final InvitationTemplateRepository templateRepository;
+    private final TemplateCatalogReader reader;
     private final SvgTemplateRenderer renderer;
 
     public TemplateService(
-            InvitationTemplateRepository templateRepository, SvgTemplateRenderer renderer) {
-        this.templateRepository = templateRepository;
+            TemplateCatalogReader reader, SvgTemplateRenderer renderer) {
+        this.reader = reader;
         this.renderer = renderer;
     }
 
-    @Transactional(readOnly = true)
     public List<TemplateResponse> getActiveTemplates() {
 
-        return templateRepository
-                .findByActiveTrueOrderByTemplateNameAsc()
+        return reader.activeTemplates()
                 .stream()
                 .filter(template -> renderer.isTemplateAvailable(template.getTemplateCode()))
                 .map(template -> new TemplateResponse(
@@ -40,20 +37,16 @@ public class TemplateService {
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public InvitationTemplate requireAvailableActiveTemplate(String code) {
-        InvitationTemplate template = templateRepository.findByTemplateCodeAndActiveTrue(code)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Invalid or inactive template"));
+        InvitationTemplate template = reader.activeTemplate(code);
         if (!renderer.isTemplateAvailable(template.getTemplateCode())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Template design is unavailable");
         }
         return template;
     }
 
-    @Transactional(readOnly = true)
     public List<String> unavailableActiveTemplateCodes() {
-        return templateRepository.findByActiveTrueOrderByTemplateNameAsc().stream()
+        return reader.activeTemplates().stream()
                 .map(InvitationTemplate::getTemplateCode)
                 .filter(code -> !renderer.isTemplateAvailable(code))
                 .toList();

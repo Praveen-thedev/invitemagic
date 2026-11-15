@@ -1,59 +1,64 @@
 package com.invitemagic.template;
 
 import com.invitemagic.rendering.SvgTemplateRenderer;
-import org.apache.batik.transcoder.TranscoderInput;
-import org.apache.batik.transcoder.TranscoderOutput;
-import org.apache.batik.transcoder.image.PNGTranscoder;
+import com.invitemagic.rendering.PreviewPngRenderer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.concurrent.Semaphore;
 
 @Service
 public class TemplatePreviewService {
 
     private final TemplateService templateService;
     private final SvgTemplateRenderer svgTemplateRenderer;
+    private final PreviewPngRenderer pngRenderer;
+    private final PreviewCache cache;
+    private final PreviewProperties limits;
+    private final Semaphore requests;
 
     public TemplatePreviewService(
             TemplateService templateService,
-            SvgTemplateRenderer svgTemplateRenderer) {
+            SvgTemplateRenderer svgTemplateRenderer, PreviewPngRenderer pngRenderer,
+            PreviewCache cache, PreviewProperties limits) {
 
         this.templateService = templateService;
         this.svgTemplateRenderer = svgTemplateRenderer;
+        this.pngRenderer = pngRenderer;
+        this.cache = cache;
+        this.limits = limits;
+        this.requests = new Semaphore(limits.maxConcurrentRequests());
     }
 
-    @Transactional(readOnly = true)
-    public byte[] generatePreview(String templateCode) throws Exception {
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public byte[] generatePreview(String templateCode) {
+        if (!requests.tryAcquire()) throw PreviewPngRenderer.busy();
+        try {
+            String code = templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
+            String svg = svgTemplateRenderer.renderPreview(code);
+            if (svg.length() > limits.maxSvgBytes()) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, "Template preview exceeds limits");
+            }
+            String key = "preview-png-v1:" + code + ':' + digest(svg) + ':' + limits.maxWidth()
+                    + ':' + limits.maxHeight() + ':' + limits.maxPixels();
+            return cache.get(key, () -> pngRenderer.render(svg));
+        } finally {
+            requests.release();
+        }
+    }
 
-        // 1. Validate template against database
-        InvitationTemplate template = templateService.requireAvailableActiveTemplate(templateCode);
-
-        // 2. Generate SVG with sample data
-        String svg = svgTemplateRenderer.renderPreview(
-                template.getTemplateCode()
-        );
-
-        // 3. Convert SVG to PNG in memory
-        PNGTranscoder transcoder = new PNGTranscoder();
-
-        try (
-                ByteArrayInputStream input =
-                        new ByteArrayInputStream(
-                                svg.getBytes(StandardCharsets.UTF_8)
-                        );
-                ByteArrayOutputStream output =
-                        new ByteArrayOutputStream()
-        ) {
-
-            transcoder.transcode(
-                    new TranscoderInput(input),
-                    new TranscoderOutput(output)
-            );
-
-            return output.toByteArray();
+    private static String digest(String svg) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(svg.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
         }
     }
 }

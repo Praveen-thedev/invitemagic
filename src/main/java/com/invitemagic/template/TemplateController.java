@@ -6,7 +6,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Duration;
 import java.util.List;
 
 @RestController
@@ -37,9 +36,7 @@ public class TemplateController {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .cacheControl(
-                        CacheControl.maxAge(
-                                Duration.ofHours(1)
-                        ).cachePublic()
+                        CacheControl.noStore()
                 )
                 .body(image);
     }

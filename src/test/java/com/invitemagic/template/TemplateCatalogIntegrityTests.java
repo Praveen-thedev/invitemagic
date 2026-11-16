@@ -67,6 +67,7 @@ class TemplateCatalogIntegrityTests {
     @AfterEach void clearAuthentication() {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(status->{
+            em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",customerId).executeUpdate();
             em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customerId).executeUpdate();
             em.createQuery("delete from Invitation i where i.event.customer.id=:id").setParameter("id",customerId).executeUpdate();
             em.createQuery("delete from WeddingEvent e where e.customer.id=:id").setParameter("id",customerId).executeUpdate();

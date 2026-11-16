@@ -22,21 +22,19 @@ public class InvitationService {
 
     private final InvitationRepository invitationRepository;
     private final InvitationGenerationService generation;
-    private final Path storagePath;
+    private final StoredInvitationFiles files;
     private final CurrentCustomer currentCustomer;
 
     public InvitationService(
             InvitationRepository invitationRepository,
             CurrentCustomer currentCustomer,
             InvitationGenerationService generation,
-            @Value("${app.storage.location}") String storageLocation) {
+            StoredInvitationFiles files) {
 
         this.invitationRepository = invitationRepository;
         this.generation = generation;
         this.currentCustomer = currentCustomer;
-        this.storagePath = Path.of(storageLocation)
-                .toAbsolutePath()
-                .normalize();
+        this.files=files;
     }
 
     public InvitationResponse createInvitation(
@@ -75,9 +73,9 @@ public class InvitationService {
                 invitation.getTemplate().getTemplateCode(),
                 invitation.getTemplate().getTemplateName(),
                 invitation.getStatus(),
-                !ready || invitation.getPngPath() == null || invitation.getPngPath().isBlank()
+                !ready || (invitation.getPngKey()==null&&(invitation.getPngPath() == null || invitation.getPngPath().isBlank()))
                         ? null : baseUrl + "/image",
-                !ready || invitation.getPdfPath() == null || invitation.getPdfPath().isBlank()
+                !ready || (invitation.getPdfKey()==null&&(invitation.getPdfPath() == null || invitation.getPdfPath().isBlank()))
                         ? null : baseUrl + "/pdf",
                 invitation.getCreatedAt());
     }
@@ -99,6 +97,6 @@ public class InvitationService {
                     "Unsupported file type");
         };
 
-        return new StoredInvitationFiles(storagePath.toString()).resolve(filePath);
+        return files.resolve(invitation,type.equals("pdf"));
     }
 }

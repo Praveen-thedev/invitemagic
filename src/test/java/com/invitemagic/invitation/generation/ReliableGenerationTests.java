@@ -77,6 +77,7 @@ class ReliableGenerationTests {
     @AfterEach void cleanup() {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(s->{for(Long id:customers) {
+            em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from Invitation i where i.event.customer.id=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from WeddingEvent e where e.customer.id=:id").setParameter("id",id).executeUpdate();

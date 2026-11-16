@@ -16,10 +16,15 @@ public class GenerationFiles {
     public record Pair(Path png,Path pdf) {}
     private final Path configuredRoot;
     private final GenerationProperties limits;
-    public GenerationFiles(@Value("${app.storage.location}") String root,GenerationProperties limits) {
+    public GenerationFiles(@Value("${app.assets.root:${app.storage.location}}") String root,GenerationProperties limits) {
         configuredRoot=Path.of(root).toAbsolutePath().normalize(); this.limits=limits;
     }
     public Path root() throws IOException { Files.createDirectories(configuredRoot); return configuredRoot.toRealPath(); }
+    public static String versionOf(Path directory){
+        String name=directory.getFileName().toString();
+        if(!name.matches("generation-[1-9][0-9]*-[0-9a-f-]{36}\\.ready"))throw new IllegalArgumentException("Invalid generation version directory");
+        return UUID.fromString(name.substring(name.length()-42,name.length()-6)).toString();
+    }
     private Path directory(Long id,String token,String extension) throws IOException {
         if (id==null || id<=0 || token==null || !UUID.fromString(token).toString().equals(token)) throw new IOException("Invalid attempt identity");
         return root().resolve("generation-"+id+"-"+token+extension);

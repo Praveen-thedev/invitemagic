@@ -9,7 +9,8 @@ class SetupGenerationTestDatabase {
         for(String command:sql.split(";")) if(!command.isBlank()) try(var s=c.createStatement()) { s.execute(command); }
     }
     public static void main(String[] args) throws Exception {
-        if(args.length>1 || (args.length==1 && !args[0].equals("--shutdown"))) throw new IllegalArgumentException("Only --shutdown is supported");
+        if(args.length>1 || (args.length==1 && !args[0].equals("--shutdown")&&!args[0].equals("--storage"))) throw new IllegalArgumentException("Only --storage or --shutdown is supported");
+        boolean storage=args.length==1&&args[0].equals("--storage");
         Path root=Path.of("target/task3-mysql-path.txt");
         Path expected=Path.of(Files.readString(root).strip()).toRealPath();
         if(!expected.startsWith(Path.of("target").toRealPath())) throw new IllegalStateException("Test data directory must be under target");
@@ -17,14 +18,14 @@ class SetupGenerationTestDatabase {
             try(var s=c.createStatement();var r=s.executeQuery("SELECT @@datadir")) {
                 r.next(); if(!Path.of(r.getString(1)).toRealPath().equals(expected)) throw new IllegalStateException("Refusing DDL: not the disposable server");
             }
-            if(args.length==1) {
+            if(args.length==1&&args[0].equals("--shutdown")) {
                 try(var s=c.createStatement()) { s.execute("SHUTDOWN"); }
                 System.out.println("Stopped verified disposable MySQL server on port 13307");
                 return;
             }
             String suffix=UUID.randomUUID().toString().replace("-","").substring(0,12);
             for(String kind:List.of("clean","upgrade")) {
-                String database="invite_task3_"+kind+"_"+suffix;
+                String database=(storage?"invite_task4_":"invite_task3_")+kind+"_"+suffix;
                 try(var s=c.createStatement()) { s.execute("CREATE DATABASE "+database+" CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"); }
                 c.setCatalog(database);
                 String base=Files.readString(Path.of("src/main/resources/db/mysql-queries.sql"));
@@ -38,6 +39,10 @@ class SetupGenerationTestDatabase {
                     s.executeUpdate("INSERT INTO invitations(event_id,template_id,status,png_path,pdf_path) VALUES(1,1,'GENERATED','legacy.png','legacy.pdf')");
                 }
                 script(c,Path.of("src/main/resources/db/manual/V011__invitation_generation_operations.sql"));
+                if(storage){
+                    script(c,Path.of("src/main/resources/db/manual/V012__invitation_asset_storage.sql"));
+                    try(var columns=c.getMetaData().getColumns(database,null,"invitations","png_key")){if(!columns.next())throw new AssertionError("Missing stable key column");}
+                }
                 if(kind.equals("upgrade")) try(var s=c.createStatement();var r=s.executeQuery("SELECT count(*) FROM invitations WHERE id=1 AND png_path='legacy.png' AND status='GENERATED'")) {
                     r.next(); if(r.getInt(1)!=1) throw new AssertionError("Legacy data changed during upgrade");
                 }
@@ -50,8 +55,8 @@ class SetupGenerationTestDatabase {
                     int foreignKeys=0; while(r.next()) foreignKeys++;
                     if(foreignKeys!=2) throw new AssertionError("Missing generation foreign keys");
                 }
-                System.out.println("PASS "+kind+" baseline + V011; customer/key uniqueness and FKs verified; schema="+database);
-                if(kind.equals("clean")) Files.writeString(Path.of("target/task3-test-url.txt"),"jdbc:mysql://127.0.0.1:13307/"+database+"?serverTimezone=UTC");
+                System.out.println("PASS "+kind+" baseline + V011"+(storage?" + V012":"")+"; legacy metadata preserved; schema="+database);
+                if(kind.equals("clean")) Files.writeString(Path.of(storage?"target/task4-test-url.txt":"target/task3-test-url.txt"),"jdbc:mysql://127.0.0.1:13307/"+database+"?serverTimezone=UTC");
             }
         }
     }

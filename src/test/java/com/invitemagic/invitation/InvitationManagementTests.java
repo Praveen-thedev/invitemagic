@@ -35,8 +35,8 @@ class InvitationManagementTests {
         com.invitemagic.auth.CurrentCustomer current = mock(com.invitemagic.auth.CurrentCustomer.class);
         when(current.customerId()).thenReturn(42L);
         when(current.notFound(anyLong())).thenReturn(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
-        service = new InvitationService(repository, current, null, "uploads");
-        mvc = MockMvcBuilders.standaloneSetup(new InvitationController(service)).build();
+        service = new InvitationService(repository, current, null, null);
+        mvc = MockMvcBuilders.standaloneSetup(new InvitationController(service,null)).build();
     }
 
     private Invitation invitation(boolean files) {
@@ -130,7 +130,8 @@ class InvitationManagementTests {
     @Test
     void existingCreationAndDownloadsKeepTheirRoutesAndResponses(@TempDir Path directory) throws Exception {
         InvitationService mockedService = mock(InvitationService.class);
-        MockMvc existing = MockMvcBuilders.standaloneSetup(new InvitationController(mockedService)).build();
+        var downloads=mock(com.invitemagic.storage.AuthorizedAssetDownloads.class);
+        MockMvc existing = MockMvcBuilders.standaloneSetup(new InvitationController(mockedService,downloads)).build();
         when(mockedService.createInvitation(any())).thenReturn(new InvitationResponse(
                 7L, "GENERATED", "/api/v1/invitations/7/image", "/api/v1/invitations/7/pdf"));
         existing.perform(post("/api/v1/invitations").contentType("application/json").content("""
@@ -143,6 +144,7 @@ class InvitationManagementTests {
         for (String type : List.of("image", "pdf")) {
             Path file = Files.write(directory.resolve(type + ".bin"), new byte[]{1, 2, 3});
             when(mockedService.getFile(7L, type)).thenReturn(file);
+            when(downloads.privateFile(7L,type.equals("pdf"))).thenReturn(new com.invitemagic.storage.AssetDownload(new org.springframework.core.io.ByteArrayResource(new byte[]{1,2,3}),3));
             existing.perform(get("/api/v1/invitations/7/" + type))
                     .andExpect(status().isOk())
                     .andExpect(content().contentType(type.equals("image") ? "image/png" : "application/pdf"))

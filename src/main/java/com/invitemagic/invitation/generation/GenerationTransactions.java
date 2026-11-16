@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.Path;
 import java.time.*;
+import com.invitemagic.storage.AssetCatalog;
 
 @Service
 public class GenerationTransactions {
@@ -24,12 +25,13 @@ public class GenerationTransactions {
     private final InvitationTemplateRepository templates;
     private final GenerationProperties policy;
     private final Clock clock;
+    private final AssetCatalog assets;
     @PersistenceContext private EntityManager em;
     public GenerationTransactions(GenerationOperationRepository operations,InvitationRepository invitations,
             WeddingEventRepository events,CustomerRepository customers,InvitationTemplateRepository templates,
-            GenerationProperties policy,@Qualifier("generationClock") Clock clock) {
+            GenerationProperties policy,@Qualifier("generationClock") Clock clock,AssetCatalog assets) {
         this.operations=operations; this.invitations=invitations; this.events=events; this.customers=customers;
-        this.templates=templates; this.policy=policy; this.clock=clock;
+        this.templates=templates; this.policy=policy; this.clock=clock;this.assets=assets;
     }
     private Snapshot snapshot(GenerationOperation op) {
         return new Snapshot(op.getId(),op.getInvitation().getId(),op.getState(),op.getToken(),op.getAttempts(),op.getLeaseUntil(),op.getRetryAfter());
@@ -96,7 +98,7 @@ public class GenerationTransactions {
         var invitation=invitations.findOwnedForUpdate(claim.invitationId(),customer).orElseThrow(()->error(404,"Invitation not found"));
         if (!invitation.getStatus().equals("PROCESSING")) throw error(409,"Invitation is no longer processing");
         activeTemplate(invitation.getTemplate().getTemplateCode(),invitation.getTemplate().getId());
-        invitation.setFiles(png.toString(),pdf.toString()); invitation.setStatus("GENERATED");
+        assets.publish(invitation,assets.prepared(GenerationFiles.versionOf(png.getParent())));invitation.setStatus("GENERATED");
         op.complete(now());
         invitations.flush(); operations.flush();
         return snapshot(op);

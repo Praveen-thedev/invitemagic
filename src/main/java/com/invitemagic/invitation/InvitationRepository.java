@@ -15,6 +15,13 @@ import org.springframework.data.repository.query.Param;
 public interface InvitationRepository
         extends JpaRepository<Invitation, Long> {
     boolean existsByPngPathOrPdfPath(String pngPath,String pdfPath);
+    boolean existsByPngKeyOrPdfKey(String pngKey,String pdfKey);
+    @EntityGraph(attributePaths={"event"})
+    java.util.List<Invitation> findByIdGreaterThanOrderByIdAsc(Long id,Pageable page);
+    @Query("select count(i) from Invitation i where i.pngKey=:reference or i.pdfKey=:reference")
+    long countKeyReferences(String reference);
+    @Query("select count(i) from Invitation i where i.pngPath=:reference or i.pdfPath=:reference")
+    long countLegacyReferences(String reference);
     @Override
     @EntityGraph(attributePaths = {"event", "template"})
     Page<Invitation> findAll(Pageable pageable);

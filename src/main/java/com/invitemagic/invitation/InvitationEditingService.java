@@ -29,6 +29,8 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.storage.*;
+import com.invitemagic.invitation.generation.GenerationFiles;
 
 @Service
 public class InvitationEditingService {
@@ -42,13 +44,17 @@ public class InvitationEditingService {
     private final PlatformTransactionManager transactionManager;
     private final Path storage;
     private final CurrentCustomer currentCustomer;
+    private final AssetPublication assetPublication;
+    private final AssetCatalog assetCatalog;
+    private final GenerationFiles generationFiles;
 
     public InvitationEditingService(InvitationRepository invitations, WeddingEventRepository events,
             CustomerRepository customers, TemplateService templates,
             InvitationRenderer renderer, InvitationService invitationService,
             PlatformTransactionManager transactionManager,
             CurrentCustomer currentCustomer,
-            @Value("${app.storage.location}") String storageLocation) {
+            @Value("${app.assets.root:${app.storage.location}}") String storageLocation,
+            AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles) {
         this.invitations = invitations;
         this.events = events;
         this.customers = customers;
@@ -58,6 +64,7 @@ public class InvitationEditingService {
         this.transactionManager = transactionManager;
         this.currentCustomer = currentCustomer;
         this.storage = Path.of(storageLocation).toAbsolutePath().normalize();
+        this.assetPublication=assetPublication;this.assetCatalog=assetCatalog;this.generationFiles=generationFiles;
     }
 
     // Expensive rendering must not inherit a caller's open database transaction.
@@ -89,6 +96,7 @@ public class InvitationEditingService {
         });
 
         Path directory = null;
+        String version=java.util.UUID.randomUUID().toString();
         AtomicBoolean transactionOwnsCleanup = new AtomicBoolean();
         try {
             Files.createDirectories(storage);
@@ -98,6 +106,8 @@ public class InvitationEditingService {
                     prepared.event(), id, prepared.templateCode(), output);
             verifyFile(files.png(), output.resolve("invitation-" + id + ".png"));
             verifyFile(files.pdf(), output.resolve("invitation-" + id + ".pdf"));
+            generationFiles.validate(id,output,files);
+            StoredAssetPair stored=assetPublication.prepare(id,customerId,null,version,files.png(),files.pdf());
 
             TransactionTemplate write = new TransactionTemplate(transactionManager);
             return write.execute(tx -> {
@@ -115,6 +125,7 @@ public class InvitationEditingService {
                     public void afterCompletion(int status) {
                         if (status == STATUS_ROLLED_BACK) {
                             cleanup(output, id);
+                            try{assetCatalog.abandon(version);}catch(RuntimeException failure){log.warn("event=edit_asset_release_uncertain invitationId={}",id);}
                         } else if (status == STATUS_UNKNOWN) {
                             // Preserve files: commit outcome is uncertain and DB may reference them.
                             log.error("Unknown commit outcome for invitation {}; retaining {}", id, output);
@@ -130,7 +141,7 @@ public class InvitationEditingService {
                         event.getVenue(), event.getCity());
                 current.setEvent(events.save(ownedEvent));
                 current.setTemplate(template);
-                current.setFiles(files.png().toString(), files.pdf().toString());
+                assetCatalog.publish(current,stored);
                 current.setStatus("GENERATED");
                 invitations.flush();
                 return invitationService.toDetailResponse(current);
@@ -144,7 +155,10 @@ public class InvitationEditingService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "Regeneration could not be completed; reload invitation details before retrying", e);
         } finally {
-            if (directory != null && !transactionOwnsCleanup.get()) cleanup(directory, id);
+            if (directory != null && !transactionOwnsCleanup.get()) {
+                cleanup(directory, id);
+                try{assetCatalog.abandon(version);}catch(RuntimeException failure){log.warn("event=edit_asset_release_uncertain invitationId={}",id);}
+            }
         }
     }
 
@@ -183,12 +197,13 @@ public class InvitationEditingService {
 
     // Compared under a DB row lock; changed event IDs and immutable file paths act as a revision token.
     private record Snapshot(Long eventId, Long customerId, Long templateId, String status,
+                            String pngKey,String pdfKey,
                             String png, String pdf, String bride, String groom, LocalDate date,
                             String venue, String city) {
         static Snapshot of(Invitation invitation) {
             WeddingEvent event = invitation.getEvent();
             return new Snapshot(event.getId(), event.getCustomer().getId(), invitation.getTemplate().getId(),
-                    invitation.getStatus(), invitation.getPngPath(), invitation.getPdfPath(),
+                    invitation.getStatus(),invitation.getPngKey(),invitation.getPdfKey(), invitation.getPngPath(), invitation.getPdfPath(),
                     event.getBrideName(), event.getGroomName(), event.getWeddingDate(), event.getVenue(), event.getCity());
         }
     }

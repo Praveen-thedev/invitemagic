@@ -19,7 +19,13 @@ public class AuthTestInitializer implements ApplicationContextInitializer<Config
     }
     @Override
     public void initialize(ConfigurableApplicationContext context) {
-        TestPropertyValues.of("app.security.jwt.secret=" + KEY).applyTo(context);
+        try{
+            String root=context.getEnvironment().getProperty("app.storage.location");
+            if(root==null||!java.nio.file.Path.of(root).isAbsolute())
+                TestPropertyValues.of("app.storage.location="+java.nio.file.Files.createTempDirectory("invitemagic-test-storage-")).applyTo(context);
+            TestPropertyValues.of("app.security.jwt.secret="+KEY,
+                    "app.assets.root=${app.storage.location}","app.assets.legacy-root=${app.storage.location}","app.assets.legacy-original-root=").applyTo(context);
+        }catch(java.io.IOException e){throw new IllegalStateException("Cannot allocate disposable test storage",e);}
     }
     public static void authenticate(Long customerId) {
         SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(

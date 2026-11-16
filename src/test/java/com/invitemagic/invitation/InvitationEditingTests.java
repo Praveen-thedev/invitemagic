@@ -71,8 +71,8 @@ class InvitationEditingTests {
     void setUp() throws Exception {
         tx = new TransactionTemplate(transactionManager);
         mvc = MockMvcBuilders.webAppContextSetup(context).build();
-        oldPng = Files.write(storage.resolve(UUID.randomUUID() + ".png"), new byte[]{1, 2, 3});
-        oldPdf = Files.write(storage.resolve(UUID.randomUUID() + ".pdf"), new byte[]{4, 5, 6});
+        oldPng = Files.write(storage.resolve(UUID.randomUUID() + ".png"), com.invitemagic.TestAssets.oldPng());
+        oldPdf = Files.write(storage.resolve(UUID.randomUUID() + ".pdf"), com.invitemagic.TestAssets.oldPdf());
         tx.executeWithoutResult(status -> {
             List<InvitationTemplate> golds = em.createQuery(
                     "select t from InvitationTemplate t where t.templateCode = 'ROYAL_GOLD'", InvitationTemplate.class)
@@ -113,8 +113,8 @@ class InvitationEditingTests {
     private static InvitationRenderer.GeneratedFiles generated(Long id, Path directory) throws IOException {
         Files.createDirectories(directory);
         return new InvitationRenderer.GeneratedFiles(
-                Files.write(directory.resolve("invitation-" + id + ".png"), new byte[]{7, 8}),
-                Files.write(directory.resolve("invitation-" + id + ".pdf"), new byte[]{9, 10}));
+                Files.write(directory.resolve("invitation-" + id + ".png"), com.invitemagic.TestAssets.newPng()),
+                Files.write(directory.resolve("invitation-" + id + ".pdf"), com.invitemagic.TestAssets.newPdf()));
     }
 
     @AfterEach
@@ -122,6 +122,8 @@ class InvitationEditingTests {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(status -> {
             if (customerId != null) {
+                em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",customerId).executeUpdate();
+                em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customerId).executeUpdate();
                 em.createQuery("select i from Invitation i where i.event.customer.id = :customer", Invitation.class)
                         .setParameter("customer", customerId).getResultList().forEach(em::remove);
                 em.flush();
@@ -148,11 +150,12 @@ class InvitationEditingTests {
             assertEquals("GENERATED", invitation.getStatus());
             assertEquals(oldPng.toString(), invitation.getPngPath());
             assertEquals(oldPdf.toString(), invitation.getPdfPath());
+            assertNull(invitation.getPngKey());assertNull(invitation.getPdfKey());
         });
         mvc.perform(get("/api/v1/invitations/" + id + "/image"))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{1, 2, 3}));
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.oldPng()));
         mvc.perform(get("/api/v1/invitations/" + id + "/pdf"))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{4, 5, 6}));
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.oldPdf()));
     }
 
     private long versionDirectoryCount() throws IOException {
@@ -178,17 +181,17 @@ class InvitationEditingTests {
             assertEquals("Milestone 5 test", em.createQuery(
                     "select c.customerName from Customer c where c.id = :id", String.class)
                     .setParameter("id", customerId).getSingleResult());
-            assertNotEquals(oldPng.toString(), invitation.getPngPath());
-            assertNotEquals(oldPdf.toString(), invitation.getPdfPath());
-            assertEquals(Path.of(invitation.getPngPath()).getParent(), Path.of(invitation.getPdfPath()).getParent());
+            assertEquals(oldPng.toString(), invitation.getPngPath());assertEquals(oldPdf.toString(), invitation.getPdfPath());
+            assertNotNull(invitation.getPngKey());assertNotNull(invitation.getPdfKey());
+            assertEquals(assertDoesNotThrow(()->com.invitemagic.storage.AssetKey.parse(invitation.getPngKey())).version(),assertDoesNotThrow(()->com.invitemagic.storage.AssetKey.parse(invitation.getPdfKey())).version());
             assertEquals(1L, em.createQuery("select count(i) from Invitation i where i.event.customer.id = :c", Long.class)
                     .setParameter("c", customerId).getSingleResult());
         });
-        assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(oldPng));
+        assertArrayEquals(com.invitemagic.TestAssets.oldPng(), Files.readAllBytes(oldPng));
         mvc.perform(get("/api/v1/invitations/" + id + "/image"))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{7, 8}));
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.newPng()));
         mvc.perform(get("/api/v1/invitations/" + id + "/pdf"))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{9, 10}));
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.newPdf()));
     }
 
     @Test
@@ -351,7 +354,7 @@ class InvitationEditingTests {
             return files;
         }).when(renderer).render(any(), anyLong(), anyString(), any());
         editing.update(id, venue("New Palace"));
-        assertArrayEquals(new byte[]{7, 8}, Files.readAllBytes(invitations.getFile(id, "image")));
+        assertArrayEquals(com.invitemagic.TestAssets.newPng(), Files.readAllBytes(invitations.getFile(id, "image")));
     }
 
     @Test
@@ -367,12 +370,11 @@ class InvitationEditingTests {
 
     @Test
     void existingCreationCatalogPreviewListingDetailsAndDownloadsStillWork() throws Exception {
-        doAnswer(call -> generated(call.getArgument(1), call.getArgument(3)))
+        // Initial generation now validates real PNG/PDF contents, not just nonempty test bytes.
+        doAnswer(call -> new InvitationRenderer(svg).render(call.getArgument(0),call.getArgument(1),call.getArgument(2),call.getArgument(3)))
                 .when(renderer).render(any(), anyLong(), anyString(), any());
-        // Reuse our customer's phone number so fixture cleanup covers the created invitation/event.
-        String phone = tx.execute(status -> em.createQuery("select c.phoneNumber from Customer c where c.id = :id", String.class)
-                .setParameter("id", customerId).getSingleResult());
-        var created = invitations.createInvitation(new CreateInvitationRequest(phone, "Ignored existing customer",
+        // Ownership comes from the authenticated principal. The optional legacy phone must still satisfy the DTO contract.
+        var created = invitations.createInvitation(new CreateInvitationRequest(null, "Ignored existing customer",
                 "Ananya", "Arjun", LocalDate.of(2099, 2, 15), "Palace", "Delhi", "ROYAL_GOLD"));
         assertNotEquals(id, created.invitationId());
         mvc.perform(get("/api/v1/templates")).andExpect(status().isOk());

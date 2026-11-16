@@ -14,6 +14,24 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 const template={id:1,templateCode:'ROYAL_GOLD',templateName:'Royal Gold',category:'Wedding',previewUrl:'/api/v1/templates/ROYAL_GOLD/preview'};
 function wrap(element:React.ReactNode,path='/'){const client=makeQueryClient();return render(<QueryClientProvider client={client}><SessionProvider><MemoryRouter initialEntries={[path]}>{element}</MemoryRouter></SessionProvider></QueryClientProvider>);}
 beforeEach(()=>{session.set(null);vi.stubGlobal('fetch',vi.fn().mockImplementation(()=>Promise.resolve(json([]))));URL.createObjectURL=vi.fn(()=> 'blob:test');URL.revokeObjectURL=vi.fn();});
+it('creation retries retain key and frozen details and handle 202 without claiming completion',async()=>{
+  session.set('jwt');let submissions=0;
+  const fetcher=vi.fn().mockImplementation((path:string)=>Promise.resolve(path==='/api/v1/templates'?json([template]):++submissions===1?json({detail:'Retry later'},503):json({invitationId:12,status:'PROCESSING',pngUrl:null,pdfUrl:null},202)));
+  vi.stubGlobal('fetch',fetcher);wrap(<InvitationForm/>);
+  await screen.findByRole('option',{name:'Royal Gold'});
+  const fields=document.querySelectorAll<HTMLInputElement>('input');
+  for(const input of fields){if(input.name==='brideName')fireEvent.change(input,{target:{value:'Riya'}});if(input.name==='groomName')fireEvent.change(input,{target:{value:'Arjun'}});if(input.name==='weddingDate')fireEvent.change(input,{target:{value:'2099-02-15'}});if(input.name==='venue')fireEvent.change(input,{target:{value:'Palace'}});}
+  fireEvent.change(screen.getByLabelText('Invitation design'),{target:{value:'ROYAL_GOLD'}});
+  fireEvent.click(screen.getByRole('button',{name:'Generate invitation'}));await screen.findByRole('alert');
+  expect(document.querySelector('input[name="venue"]')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Retry generation'}));expect(await screen.findByRole('status')).toHaveTextContent('still processing');
+  const creates=fetcher.mock.calls.filter(c=>c[0]==='/api/v1/invitations');expect(creates).toHaveLength(2);
+  expect(creates[0][1].headers.get('Idempotency-Key')).toBe(creates[1][1].headers.get('Idempotency-Key'));expect(creates[0][1].body).toBe(creates[1][1].body);
+  vi.spyOn(window,'confirm').mockReturnValue(true);fireEvent.click(screen.getByRole('button',{name:'Start a new invitation'}));
+  expect(document.querySelector('input[name="venue"]')).not.toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Generate invitation'}));await waitFor(()=>expect(fetcher.mock.calls.filter(c=>c[0]==='/api/v1/invitations')).toHaveLength(3));
+  const third=fetcher.mock.calls.filter(c=>c[0]==='/api/v1/invitations')[2];expect(third[1].headers.get('Idempotency-Key')).not.toBe(creates[0][1].headers.get('Idempotency-Key'));
+});
 it('previews PDFs using an authorized temporary blob and releases it on close',async()=>{session.set('jwt');const fetcher=vi.fn().mockResolvedValue(new Response('pdf',{headers:{'Content-Type':'application/pdf'}}));vi.stubGlobal('fetch',fetcher);wrap(<PdfPreview path="/api/v1/invitations/1/pdf"/>);const user=userEvent.setup();await user.click(screen.getByRole('button',{name:'Preview PDF'}));expect(await screen.findByTitle('PDF invitation preview')).toHaveAttribute('src','blob:test');expect(fetcher.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer jwt');await user.click(screen.getByRole('button',{name:'Close PDF preview'}));expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:test');});
 it('guards a missing session and renders labeled login controls',async()=>{wrap(<AppRoutes/>,'/invitations');expect(await screen.findByRole('heading',{name:'Welcome back'})).toBeInTheDocument();expect(screen.getByLabelText('Email address')).toHaveAttribute('name','login');});
 it('logs in, shows dashboard, logs out and clears private state',async()=>{const fetcher=vi.fn().mockImplementation((path:string)=>Promise.resolve(path.includes('/login')?json({accessToken:'jwt',expiresIn:900,tokenType:'Bearer'}):path.includes('/me')?json({id:1,displayName:'Riya',role:'CUSTOMER'}):json({content:[],totalElements:0,totalPages:0,number:0,size:10})));vi.stubGlobal('fetch',fetcher);wrap(<AppRoutes/>,'/login');const user=userEvent.setup();await user.type(screen.getByLabelText('Email address'),'riya@example.test');await user.type(screen.getByLabelText('Password'),'long-password');await user.click(screen.getByRole('button',{name:'Sign in'}));expect(await screen.findByRole('heading',{name:/Welcome, Riya/})).toBeInTheDocument();await user.click(screen.getByRole('button',{name:'Sign out'}));expect(await screen.findByRole('heading',{name:'Welcome back'})).toBeInTheDocument();expect(localStorage.length).toBe(0);});

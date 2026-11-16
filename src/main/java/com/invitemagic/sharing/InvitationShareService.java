@@ -43,7 +43,7 @@ public class InvitationShareService {
         if(expiry!=null && (!expiry.isAfter(now) || expiry.isAfter(now.plus(Duration.ofDays(365)))))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Expiry must be in the next 365 days");
         if(!"GENERATED".equals(invitation.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Invitation is not generated");
-        files.resolve(invitation.getPngPath()); files.resolve(invitation.getPdfPath());
+        files.resolve(invitation,false); files.resolve(invitation,true);
         if((guestId==null?links.countActive(id,now):links.countGuestActive(guestId,now))>=10) throw new ResponseStatusException(HttpStatus.CONFLICT,"Active share link limit reached");
         for(int attempt=0;attempt<3;attempt++) {
             byte[] bytes=new byte[32]; random.nextBytes(bytes);
@@ -74,18 +74,20 @@ public class InvitationShareService {
     @Transactional(readOnly=true)
     public Guest guest(String token) {
         Invitation i=accessible(token).getInvitation(); var e=i.getEvent();
-        String image=available(i.getPngPath())?base(token)+"/image":null;
-        String pdf=available(i.getPdfPath())?base(token)+"/pdf":null;
+        String image=available(i,false)?base(token)+"/image":null;
+        String pdf=available(i,true)?base(token)+"/pdf":null;
         if(image==null && pdf==null) throw missing();
         return new Guest(e.getBrideName(),e.getGroomName(),e.getWeddingDate(),e.getVenue(),e.getCity(),image,pdf);
     }
     @Transactional(readOnly=true)
     public Path file(String token,boolean pdf) {
         Invitation i=accessible(token).getInvitation();
-        try { return files.resolve(pdf?i.getPdfPath():i.getPngPath()); }
+        try { return files.resolve(i,pdf); }
         catch(ResponseStatusException e) { throw missing(); }
     }
-    private boolean available(String path) { try { files.resolve(path); return true; } catch(ResponseStatusException e) { return false; } }
+    private boolean available(Invitation invitation,boolean pdf) { try { files.resolve(invitation,pdf); return true; } catch(ResponseStatusException e) { return false; } }
+    @Transactional(readOnly=true)
+    public com.invitemagic.storage.AssetReference fileReference(String token,boolean personal){return com.invitemagic.storage.AssetReference.of(access(token,personal).getInvitation());}
     @Transactional
     public Invitation invitationForRsvp(String token) {
         InvitationShareLink share=accessible(token);
@@ -93,7 +95,7 @@ public class InvitationShareService {
         // Same lock order as owner revocation/settings; refresh avoids a stale repeatable-read snapshot.
         entityManager.refresh(share,jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         validate(share);
-        if(!available(invitation.getPngPath()) && !available(invitation.getPdfPath())) throw missing();
+        if(!available(invitation,false) && !available(invitation,true)) throw missing();
         return invitation;
     }
     private InvitationShareLink accessible(String token) {
@@ -118,7 +120,7 @@ public class InvitationShareService {
         var guest=guests.findByIdAndInvitationIdAndDeletedFalse(share.getGuestId(),invitation.getId()).orElseThrow(InvitationShareService::missing);
         entityManager.refresh(guest,jakarta.persistence.LockModeType.PESSIMISTIC_READ);
         if(guest.isDeleted()) throw missing();
-        if(!available(invitation.getPngPath())&&!available(invitation.getPdfPath())) throw missing();
+        if(!available(invitation,false)&&!available(invitation,true)) throw missing();
         return share;
     }
     @Transactional
@@ -132,15 +134,15 @@ public class InvitationShareService {
     @Transactional(readOnly=true)
     public Guest personalizedInvitation(String token) {
         var i=access(token,true).getInvitation(); var e=i.getEvent();
-        String image=available(i.getPngPath())?guestBase(token)+"/image":null;
-        String pdf=available(i.getPdfPath())?guestBase(token)+"/pdf":null;
+        String image=available(i,false)?guestBase(token)+"/image":null;
+        String pdf=available(i,true)?guestBase(token)+"/pdf":null;
         if(image==null&&pdf==null) throw missing();
         return new Guest(e.getBrideName(),e.getGroomName(),e.getWeddingDate(),e.getVenue(),e.getCity(),image,pdf);
     }
     @Transactional(readOnly=true)
     public Path personalizedFile(String token,boolean pdf) {
         var i=access(token,true).getInvitation();
-        try { return files.resolve(pdf?i.getPdfPath():i.getPngPath()); } catch(ResponseStatusException e) { throw missing(); }
+        try { return files.resolve(i,pdf); } catch(ResponseStatusException e) { throw missing(); }
     }
     private static String guestBase(String token) { return "/api/v1/public/guests/"+token; }
     private void validate(InvitationShareLink s) {

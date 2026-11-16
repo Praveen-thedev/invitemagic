@@ -1,0 +1,159 @@
+package com.invitemagic.storage;
+
+import com.invitemagic.*;
+import com.invitemagic.auth.*;
+import com.invitemagic.auth.dto.*;
+import com.invitemagic.customer.Customer;
+import com.invitemagic.event.WeddingEvent;
+import com.invitemagic.guest.*;
+import com.invitemagic.invitation.*;
+import com.invitemagic.invitation.dto.CreateInvitationRequest;
+import com.invitemagic.sharing.InvitationShareService;
+import com.invitemagic.template.InvitationTemplateRepository;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.*;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.WebApplicationContext;
+import javax.sql.DataSource;
+import java.nio.file.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** A real disposable MySQL + filesystem restore, with the original volume taken offline. */
+@SpringBootTest
+@ContextConfiguration(initializers=AuthTestInitializer.class)
+class StorageRestoreTests {
+    @TempDir static Path workspace;
+    @DynamicPropertySource static void roots(DynamicPropertyRegistry p){p.add("app.storage.location",()->workspace.resolve("original").toString());}
+    @Autowired DataSource database; @Autowired AuthService auth; @Autowired UserAccountRepository users;
+    @Autowired InvitationService invitations; @Autowired InvitationRepository rows;
+    @Autowired InvitationTemplateRepository templates; @Autowired InvitationShareService shares; @Autowired GuestService guests;
+    @Autowired EntityManager em; @Autowired PlatformTransactionManager manager; @Autowired WebApplicationContext sourceContext;
+    private record Identity(Long user,Long customer,String token){}
+    private final List<Identity> identities=new ArrayList<>();
+    private TransactionTemplate tx;
+    private Identity identity(){
+        String login=UUID.randomUUID()+"@restore.test",password=UUID.randomUUID()+"Az9!";
+        String phone="8"+String.format("%014d",new java.security.SecureRandom().nextLong(100000000000000L));
+        Long id=auth.register(new RegisterRequest(login,password,"Restore fixture",phone)).id();
+        var i=new Identity(id,users.findById(id).orElseThrow().getCustomer().getId(),auth.login(new LoginRequest(login,password)).accessToken());identities.add(i);return i;
+    }
+    private void as(Identity i){SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(new AccountPrincipal(i.user(),i.customer()),null,List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));}
+    @AfterEach void clean(){
+        SecurityContextHolder.clearContext();if(tx==null)return;
+        tx.executeWithoutResult(s->{for(var i:identities){Long id=i.customer();
+            em.createQuery("delete from InvitationShareLink s where s.invitation.event.customer.id=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from InvitationGuest g where g.invitation.event.customer.id=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from Invitation i where i.event.customer.id=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from WeddingEvent e where e.customer.id=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from UserAccount u where u.customer.id=:id").setParameter("id",id).executeUpdate();em.remove(em.getReference(Customer.class,id));
+        }});
+    }
+    @Test void metadataAndAssetsRestoreToANewRootWithAuthorizationAndChecksumsIntact()throws Exception{
+        long started=System.nanoTime();tx=new TransactionTemplate(manager);Identity owner=identity(),other=identity();as(owner);
+        var generated=invitations.createInvitation(new CreateInvitationRequest(null,null,"Riya","Arjun",LocalDate.of(2099,2,15),"Palace","Delhi","ROYAL_GOLD"),UUID.randomUUID().toString());
+        Path original=workspace.resolve("original").toRealPath();
+        Path png=Files.write(original.resolve("legacy.png"),TestAssets.oldPng()),pdf=Files.write(original.resolve("legacy.pdf"),TestAssets.oldPdf());
+        Long legacy=tx.execute(s->{var event=new WeddingEvent(em.getReference(Customer.class,owner.customer()),"Riya","Arjun",LocalDate.of(2099,2,15),"Legacy palace","Delhi");em.persist(event);
+            var row=new Invitation(event,templates.findByTemplateCodeAndActiveTrue("ROYAL_GOLD").orElseThrow());row.setFiles(png.toString(),pdf.toString());em.persist(row);return row.getId();});
+        var generic=shares.create(generated.invitationId(),null);
+        var guest=guests.create(generated.invitationId(),new GuestDtos.Create("Restore guest",null,null,null,2));
+        var personal=shares.createGuest(generated.invitationId(),guest.id(),null);
+        var revoked=shares.create(generated.invitationId(),null);shares.revoke(generated.invitationId(),revoked.id());
+        var expired=shares.create(generated.invitationId(),null);
+        tx.executeWithoutResult(s->em.createQuery("update InvitationShareLink s set s.expiresAt=:past where s.id=:id").setParameter("past",Instant.now().minusSeconds(60)).setParameter("id",expired.id()).executeUpdate());
+        var source=MockMvcBuilders.webAppContextSetup(sourceContext).apply(springSecurity()).build();
+        byte[] expectedPng=download(source,generated.invitationId(),"image",owner.token());
+        byte[] expectedPdf=download(source,generated.invitationId(),"pdf",owner.token());
+        String restoreUrl=copyDisposableDatabase();
+        Path restored=Files.createDirectory(workspace.resolve("restored"));
+        // All paths are test-created children of @TempDir. Never move a computed external root.
+        try(var files=Files.walk(original)){
+            for(Path file:files.toList()){
+                Path destination=restored.resolve(original.relativize(file)).normalize();assertTrue(destination.startsWith(restored));
+                if(Files.isDirectory(file))Files.createDirectories(destination);else Files.copy(file,destination);
+            }
+        }
+        Path offline=workspace.resolve("offline-original").toAbsolutePath().normalize();
+        assertTrue(original.startsWith(workspace.toRealPath()));assertTrue(offline.startsWith(workspace.toRealPath()));
+        Files.move(original,offline);assertFalse(Files.exists(original));SecurityContextHolder.clearContext();
+        var app=new SpringApplication(InvitemagicApplication.class);
+        try(var restoredContext=app.run("--spring.datasource.url="+restoreUrl,"--spring.datasource.username=root","--spring.datasource.password=",
+                "--server.address=127.0.0.1","--server.port=0","--spring.main.banner-mode=off",
+                "--app.security.jwt.secret="+AuthTestInitializer.KEY,"--app.storage.location="+restored,
+                "--app.assets.root="+restored,"--app.assets.legacy-root="+restored,"--app.assets.legacy-original-root="+original,
+                "--app.assets.require-absolute-root=true","--app.assets.require-existing-root=true",
+                "--app.assets.cleanup-enabled=false","--app.assets.migration-enabled=false")){
+            var restoredMvc=MockMvcBuilders.webAppContextSetup((WebApplicationContext)restoredContext).apply(springSecurity()).build();
+            assertArrayEquals(expectedPng,download(restoredMvc,generated.invitationId(),"image",owner.token()));
+            assertArrayEquals(expectedPdf,download(restoredMvc,generated.invitationId(),"pdf",owner.token()));
+            assertArrayEquals(TestAssets.oldPng(),download(restoredMvc,legacy,"image",owner.token()));
+            assertArrayEquals(TestAssets.oldPdf(),download(restoredMvc,legacy,"pdf",owner.token()));
+            restoredMvc.perform(get("/api/v1/invitations/"+generated.invitationId()+"/image").header("Authorization","Bearer "+other.token())).andExpect(status().isNotFound());
+            restoredMvc.perform(get("/api/v1/public/invitations/"+generic.token()+"/image")).andExpect(status().isOk()).andExpect(content().bytes(expectedPng));
+            restoredMvc.perform(get("/api/v1/public/guests/"+personal.token()+"/pdf")).andExpect(status().isOk()).andExpect(content().bytes(expectedPdf));
+            for(String token:List.of(revoked.token(),expired.token()))restoredMvc.perform(get("/api/v1/public/invitations/"+token+"/image")).andExpect(status().isNotFound());
+            var inventory=restoredContext.getBean(StorageInventory.class).scan(0,"");
+            assertTrue(inventory.references().stream().filter(r->r.invitation().equals(generated.invitationId())||r.invitation().equals(legacy)).allMatch(r->r.classification().equals("MIGRATED_VALID")||r.classification().equals("LEGACY_VALID")));
+            String key=restoredContext.getBean(InvitationRepository.class).findById(generated.invitationId()).orElseThrow().getPngKey();
+            String version=AssetKey.parse(key).version();
+            Path ready=restored.resolve("generation-"+generated.invitationId()+"-"+version+".ready");
+            assertTrue(restoredContext.getBean(com.invitemagic.invitation.generation.GenerationReconciliationReader.class)
+                    .referenced(generated.invitationId(),version,ready.resolve("invitation-"+generated.invitationId()+".png").toString(),ready.resolve("invitation-"+generated.invitationId()+".pdf").toString()),"Relocated ready evidence remains held by its stable UUID");
+            assertFalse(restoredContext.getBean(AssetStorageProperties.class).cleanupEnabled());
+        }
+        System.out.println("RESTORE_DRILL_PASS elapsedSeconds="+(System.nanoTime()-started)/1_000_000_000.0+" privatePngPdf=verified legacyPngPdf=verified genericGuest=verified revokedExpiredOwnerIsolation=verified originalVolume=offline");
+    }
+    private byte[] download(MockMvc mvc,Long id,String kind,String token)throws Exception{
+        return mvc.perform(get("/api/v1/invitations/"+id+"/"+kind).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+    }
+    private String copyDisposableDatabase()throws Exception{
+        List<String> tables=List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit");
+        try(Connection source=database.getConnection()){
+            String url=source.getMetaData().getURL(),schema=source.getCatalog();
+            assertTrue(url.startsWith("jdbc:mysql://127.0.0.1:13307/invite_task4_"),"DDL is permitted only on the disposable Task4 server");
+            Path expected=Path.of(Files.readString(Path.of("target/task3-mysql-path.txt")).trim()).toRealPath();
+            assertTrue(expected.startsWith(Path.of("target").toRealPath()),"Disposable datadir must be inside the workspace target directory");
+            try(var q=source.createStatement();var r=q.executeQuery("select @@datadir")){assertTrue(r.next());assertEquals(expected,Path.of(r.getString(1)).toRealPath());}
+            String restored="invite_task4_restore_"+UUID.randomUUID().toString().replace("-","");
+            String restoredUrl=url.replace("/"+schema,"/"+restored);
+            try(Connection destination=DriverManager.getConnection(url,"root","")){
+                try(var create=destination.createStatement()){create.execute("CREATE DATABASE `"+restored+"`");}destination.setCatalog(restored);
+                try(var ddl=destination.createStatement()){
+                for(String table:tables){try(var q=source.createStatement();var definition=q.executeQuery("SHOW CREATE TABLE `"+schema+"`.`"+table+"`")){assertTrue(definition.next());ddl.execute(definition.getString(2));}}
+                source.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);source.setAutoCommit(false);destination.setAutoCommit(false);
+                // Fixture writes are quiesced; one repeatable-read checkpoint covers every metadata table.
+                for(String table:tables){
+                    try(var q=source.createStatement();var data=q.executeQuery("SELECT * FROM `"+schema+"`.`"+table+"`")){
+                        int columns=data.getMetaData().getColumnCount(),count=0;
+                        String placeholders=String.join(",",Collections.nCopies(columns,"?"));
+                        try(var insert=destination.prepareStatement("INSERT INTO `"+table+"` VALUES ("+placeholders+")")){
+                            while(data.next()){for(int i=1;i<=columns;i++)insert.setObject(i,data.getObject(i));insert.executeUpdate();count++;}
+                        }
+                        try(var verify=ddl.executeQuery("SELECT COUNT(*) FROM `"+table+"`")){assertTrue(verify.next());assertEquals(count,verify.getInt(1));}
+                    }
+                }
+                destination.commit();source.commit();}
+            }
+            return restoredUrl;
+        }
+    }
+}

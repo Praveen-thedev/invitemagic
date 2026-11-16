@@ -46,7 +46,7 @@ export const api={
   templates:()=>request<Template[]>('/api/v1/templates'),
   invitations:(page=0)=>request<Page<Invitation>>(`/api/v1/invitations?${q({page,size:10,sort:'id,desc'})}`,{auth:true}),
   invitation:(id:string)=>request<Invitation>(inv(id),{auth:true}),
-  create:(body:Wedding)=>request<CreatedInvitation>('/api/v1/invitations',{auth:true,method:'POST',body}),
+  create:(body:Wedding,key:string)=>request<CreatedInvitation>('/api/v1/invitations',{auth:true,method:'POST',headers:{'Idempotency-Key':key},body}),
   edit:(id:string,body:Partial<Wedding>)=>request<Invitation>(inv(id),{auth:true,method:'PATCH',body}),
   shares:(id:string)=>request<ShareMetadata[]>(`${inv(id)}/share-links`,{auth:true}),
   issue:(id:string,expiresAt?:string)=>request<Share>(`${inv(id)}/share-links`,{auth:true,method:'POST',body:expiresAt?{expiresAt}:{}}),

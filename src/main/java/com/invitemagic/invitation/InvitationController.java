@@ -14,29 +14,33 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Set;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.invitemagic.storage.AuthorizedAssetDownloads;
 
 @RestController
 @RequestMapping("/api/v1/invitations")
 public class InvitationController {
 
     private final InvitationService invitationService;
+    private final AuthorizedAssetDownloads downloads;
 
-    public InvitationController(InvitationService invitationService) {
+    public InvitationController(InvitationService invitationService,AuthorizedAssetDownloads downloads) {
         this.invitationService = invitationService;
+        this.downloads=downloads;
     }
 
     @PostMapping
     public ResponseEntity<InvitationResponse> create(
-            @Valid @RequestBody CreateInvitationRequest request)
+            @Valid @RequestBody CreateInvitationRequest request,
+            @RequestHeader(value="Idempotency-Key",required=false) String key)
             throws Exception {
 
         InvitationResponse response =
-                invitationService.createInvitation(request);
+                key==null ? invitationService.createInvitation(request) : invitationService.createInvitation(request,key);
 
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(response);
+        var result=ResponseEntity.status("GENERATED".equals(response.status())?HttpStatus.CREATED:HttpStatus.ACCEPTED)
+                .header(HttpHeaders.LOCATION,"/api/v1/invitations/"+response.invitationId());
+        if (!"GENERATED".equals(response.status())) result.header(HttpHeaders.RETRY_AFTER,"5");
+        return result.body(response);
     }
 
     @GetMapping
@@ -102,13 +106,7 @@ public class InvitationController {
     private ResponseEntity<Resource> getFile(
             Long id, String type) throws Exception {
 
-        Path path = invitationService.getFile(id, type);
-
-        if (!Files.exists(path)) {
-            return ResponseEntity.notFound().build();
-        }
-
-        Resource resource = new FileSystemResource(path);
+        var download=downloads.privateFile(id,type.equals("pdf"));
 
         MediaType mediaType = type.equals("image")
                 ? MediaType.IMAGE_PNG
@@ -116,13 +114,14 @@ public class InvitationController {
 
         return ResponseEntity.ok()
                 .contentType(mediaType)
+                .contentLength(download.length())
                 .header(
                         HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.inline()
-                                .filename(path.getFileName().toString())
+                                .filename("invitation-"+id+(type.equals("pdf")?".pdf":".png"))
                                 .build()
                                 .toString()
                 )
-                .body(resource);
+                .body(download.resource());
     }
 }

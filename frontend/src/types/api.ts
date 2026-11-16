@@ -4,7 +4,7 @@ export interface Template {id:number;templateCode:string;templateName:string;cat
 export interface Page<T> {content:T[];number:number;size:number;totalElements:number;totalPages:number}
 export interface Invitation {id:number;eventId:number;templateCode:string;templateName:string;status:string;imageUrl:string|null;pdfUrl:string|null;createdAt:string|null}
 export interface Wedding {brideName:string;groomName:string;weddingDate:string;venue:string;city:string;templateCode:string}
-export interface CreatedInvitation {invitationId:number;status:string;pngUrl:string;pdfUrl:string}
+export interface CreatedInvitation {invitationId:number;status:'GENERATED'|'PROCESSING';pngUrl:string|null;pdfUrl:string|null}
 export interface Share {id:number;shareUrl:string;token:string;expiresAt:string|null}
 export interface ShareMetadata {id:number;createdAt:string;expiresAt:string|null;revokedAt:string|null}
 export type ResponseStatus='ATTENDING'|'DECLINED'|'MAYBE';

@@ -104,8 +104,8 @@ class AuthenticationAuthorizationTests {
         em.persist(event);
         Invitation invitation = new Invitation(event, template); em.persist(invitation);
         try {
-            Path png = Files.write(storage.resolve("fixture-" + invitation.getId() + ".png"), new byte[]{1, 2, 3});
-            Path pdf = Files.write(storage.resolve("fixture-" + invitation.getId() + ".pdf"), new byte[]{4, 5, 6});
+            Path png = Files.write(storage.resolve("fixture-" + invitation.getId() + ".png"), com.invitemagic.TestAssets.oldPng());
+            Path pdf = Files.write(storage.resolve("fixture-" + invitation.getId() + ".pdf"), com.invitemagic.TestAssets.oldPdf());
             invitation.setFiles(png.toString(), pdf.toString());
         } catch (java.io.IOException exception) { throw new RuntimeException(exception); }
         return invitation.getId();
@@ -115,6 +115,8 @@ class AuthenticationAuthorizationTests {
         org.springframework.security.core.context.SecurityContextHolder.clearContext();
         tx.executeWithoutResult(status -> {
             for (Long customer : customerFixtures) {
+                em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",customer).executeUpdate();
+                em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",customer).executeUpdate();
                 em.createQuery("delete from InvitationRsvp r where r.invitation.event.customer.id = :id").setParameter("id",customer).executeUpdate();
                 em.createNativeQuery("delete s from invitation_rsvp_settings s join invitations i on i.id=s.invitation_id join wedding_events e on e.id=i.event_id where e.customer_id=:id")
                         .setParameter("id",customer).executeUpdate();
@@ -553,10 +555,10 @@ class AuthenticationAuthorizationTests {
 
     @Test void ownDownloadsArePrivateAndCanonicalPathEscapesAreRejected(@TempDir Path outside) throws Exception {
         mvc.perform(bearer(get("/api/v1/invitations/" + invitationA + "/image"), tokenA))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{1, 2, 3}))
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.oldPng()))
                 .andExpect(header().string("Cache-Control", "private, no-store"));
         mvc.perform(bearer(get("/api/v1/invitations/" + invitationA + "/pdf"), tokenA))
-                .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{4, 5, 6}))
+                .andExpect(status().isOk()).andExpect(content().bytes(com.invitemagic.TestAssets.oldPdf()))
                 .andExpect(header().string("Cache-Control", "private, no-store"));
         Path escaped = Files.write(outside.resolve("private.png"), new byte[]{42});
         tx.executeWithoutResult(status -> em.find(Invitation.class, invitationA).setPngPath(escaped.toString()));

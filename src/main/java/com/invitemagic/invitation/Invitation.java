@@ -61,6 +61,8 @@ public class Invitation {
 
     @Column(name = "pdf_path")
     private String pdfPath;
+    @Column(name="png_key",length=100) private String pngKey;
+    @Column(name="pdf_key",length=100) private String pdfKey;
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -83,4 +85,7 @@ public class Invitation {
     public String getStatus() { return status; }
     public String getPngPath() { return pngPath; }
     public String getPdfPath() { return pdfPath; }
+    public String getPngKey(){return pngKey;}
+    public String getPdfKey(){return pdfKey;}
+    public void setAssetKeys(String png,String pdf){pngKey=png;pdfKey=pdf;}
 }

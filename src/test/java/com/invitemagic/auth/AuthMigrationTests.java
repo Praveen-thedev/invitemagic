@@ -21,6 +21,7 @@ class AuthMigrationTests {
 
     @Test void migrationIsAdditiveAndRepeatableWithoutChangingBusinessRows() throws Exception {
         try (Connection connection = dataSource.getConnection(); var statement = connection.createStatement()) {
+            com.invitemagic.database.DisposableMysql.verify(connection);
             Map<String, Long> before = counts(connection);
             statement.execute(new ClassPathResource("db/manual/V006__user_accounts.sql")
                     .getContentAsString(StandardCharsets.UTF_8));

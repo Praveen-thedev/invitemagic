@@ -126,10 +126,13 @@ class StorageRestoreTests {
         return mvc.perform(get("/api/v1/invitations/"+id+"/"+kind).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
     }
     private String copyDisposableDatabase()throws Exception{
-        List<String> tables=List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit");
+        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit"));
         try(Connection source=database.getConnection()){
             String url=source.getMetaData().getURL(),schema=source.getCatalog();
-            assertTrue(url.startsWith("jdbc:mysql://127.0.0.1:13307/invite_task4_"),"DDL is permitted only on the disposable Task4 server");
+            com.invitemagic.database.DisposableMysql.verify(source);
+            try(var q=source.createStatement();var r=q.executeQuery("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='flyway_schema_history'")){
+                r.next();if(r.getInt(1)>0)tables.add("flyway_schema_history");
+            }
             Path expected=Path.of(Files.readString(Path.of("target/task3-mysql-path.txt")).trim()).toRealPath();
             assertTrue(expected.startsWith(Path.of("target").toRealPath()),"Disposable datadir must be inside the workspace target directory");
             try(var q=source.createStatement();var r=q.executeQuery("select @@datadir")){assertTrue(r.next());assertEquals(expected,Path.of(r.getString(1)).toRealPath());}

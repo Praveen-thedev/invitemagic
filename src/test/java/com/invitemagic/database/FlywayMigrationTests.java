@@ -1,0 +1,110 @@
+package com.invitemagic.database;
+
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.FlywayException;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.*;
+import java.sql.*;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class FlywayMigrationTests {
+    @TempDir Path temp;
+    private Connection open(String url)throws Exception{return DriverManager.getConnection(url,System.getProperty("spring.datasource.username"),System.getProperty("spring.datasource.password"));}
+    private Flyway flyway(String url,String... locations){return Flyway.configure().dataSource(url,System.getProperty("spring.datasource.username"),System.getProperty("spring.datasource.password"))
+            .locations(locations.length==0?new String[]{"classpath:db/migration"}:locations).baselineOnMigrate(false).cleanDisabled(true).ignoreMigrationPatterns(new String[0]).validateMigrationNaming(true).load();}
+    private void sql(String url,String sql)throws Exception{try(var c=open(url)){DisposableMysql.verify(c);try(var q=c.createStatement()){q.execute(sql);}}}
+    private void script(String url,Path file)throws Exception{
+        String sql=Files.readString(file).replaceAll("(?m)^\\s*--.*$","");
+        for(String command:sql.split(";"))if(!command.isBlank())sql(url,command);
+    }
+    private SortedMap<String,String> snapshot(String url)throws Exception{try(var c=open(url)){return SchemaInventory.snapshot(c);}}
+    private String fresh()throws Exception{String url=DisposableMysql.create("fresh");assertEquals(2,flyway(url).migrate().migrationsExecuted);return url;}
+    private String manual()throws Exception{
+        String url=DisposableMysql.create("legacy");String base=Files.readString(Path.of("src/main/resources/db/mysql-queries.sql"));base=base.substring(base.indexOf("CREATE TABLE customers"));
+        for(String command:base.split(";"))if(!command.isBlank())sql(url,command);
+        for(String version:List.of("V006","V007","V008","V009","V010","V011")){
+            try(var files=Files.list(Path.of("src/main/resources/db/manual"))){script(url,files.filter(p->p.getFileName().toString().startsWith(version)).findFirst().orElseThrow());}
+        }
+        return url;
+    }
+    @Test void freshHistoryConstraintsAndRepeatMigrate()throws Exception{
+        String url=fresh();assertEquals(12,snapshot(url).size());assertEquals(0,flyway(url).migrate().migrationsExecuted);flyway(url).validate();
+        try(var c=open(url);var q=c.createStatement()){
+            try(var r=q.executeQuery("SELECT version,checksum,success FROM flyway_schema_history WHERE type='SQL' ORDER BY installed_rank")){for(int i=1;i<=2;i++){assertTrue(r.next());assertEquals(i,Integer.parseInt(r.getString(1)));assertNotNull(r.getObject(2));assertTrue(r.getBoolean(3));}assertFalse(r.next());}
+            try(var r=q.executeQuery("SELECT COUNT(*) FROM templates")){r.next();assertEquals(0,r.getInt(1),"Schema migrations must not invent catalog data");}
+        }
+        sql(url,"INSERT INTO templates(template_code,template_name) VALUES('ROYAL_GOLD','Royal Gold Wedding')"); // disposable fixture only
+        sql(url,"INSERT INTO customers(phone_number) VALUES('999000000000001')");
+        sql(url,"INSERT INTO wedding_events(customer_id,bride_name,groom_name,wedding_date,venue) VALUES(1,'Bride','Groom','2099-02-15','Venue')");
+        sql(url,"INSERT INTO invitations(event_id,template_id,status) VALUES(1,1,'GENERATED')");
+        assertThrows(SQLException.class,()->sql(url,"INSERT INTO invitations(event_id,template_id,status) VALUES(99999,1,'GENERATED')"));
+        assertThrows(SQLException.class,()->sql(url,"INSERT INTO customers(phone_number) VALUES('999000000000001')"));
+        assertThrows(SQLException.class,()->sql(url,"INSERT INTO invitation_rsvps(invitation_id,guest_name,response,attendee_count,created_at,updated_at) VALUES(1,'Guest','ATTENDING',0,NOW(),NOW())"));
+        sql(url,"INSERT INTO invitation_guests(invitation_id,guest_name,created_at,updated_at) VALUES(1,'Guest',NOW(),NOW())");
+        sql(url,"INSERT INTO invitation_rsvps(invitation_id,guest_name,response,attendee_count,guest_id,submission_key_hash,created_at,updated_at) VALUES(1,'Guest','MAYBE',0,1,'abc',NOW(),NOW())");
+        assertThrows(SQLException.class,()->sql(url,"INSERT INTO invitation_rsvps(invitation_id,guest_name,response,attendee_count,guest_id,created_at,updated_at) VALUES(1,'Guest','MAYBE',0,1,NOW(),NOW())"));
+        assertThrows(SQLException.class,()->sql(url,"INSERT INTO invitation_rsvps(invitation_id,guest_name,response,attendee_count,submission_key_hash,created_at,updated_at) VALUES(1,'Other','MAYBE',0,'abc',NOW(),NOW())"));
+        String ddl=String.join("\n",snapshot(url).values());
+        for(String constraint:List.of("uk_share_token","fk_share_guest","fk_share_actor","uk_generation_customer_key","uk_generation_invitation","chk_generation_state","chk_asset_state","ix_invitation_png_key","ix_asset_retention","fk_asset_generation"))assertTrue(ddl.contains(constraint),constraint);
+        // Export an entirely empty, Flyway-built business schema for the existing integration suites.
+        String regression=fresh();sql(regression,"INSERT INTO templates(template_code,template_name) VALUES('ROYAL_GOLD','Royal Gold Wedding')");
+        Files.writeString(Path.of("target/task5-regression-url.txt"),regression);
+        Files.write(Path.of("target/task5-canonical-schema.txt"),snapshot(regression).entrySet().stream().map(e->e.getKey()+"="+e.getValue()).toList());
+    }
+    @Test void explicitLegacyBaselineAndStorageUpgradePreserveRowsAndMatchCanonical()throws Exception{
+        String legacy=manual(),reference=DisposableMysql.create("reference");
+        Flyway.configure().configuration(flyway(reference).getConfiguration()).target("1").load().migrate();
+        assertEquals(List.of(),SchemaInventory.differences(snapshot(reference),snapshot(legacy)));
+        sql(legacy,"INSERT INTO customers(phone_number) VALUES('988000000000001')");
+        sql(legacy,"INSERT INTO wedding_events(customer_id,bride_name,groom_name,wedding_date,venue) VALUES(1,'Bride','Groom','2099-02-15','Venue')");
+        sql(legacy,"INSERT INTO invitations(event_id,template_id,status,png_path,pdf_path) VALUES(1,1,'GENERATED','historic.png','historic.pdf')");
+        sql(legacy,"INSERT INTO user_accounts(login_identifier,password_hash,role,customer_id) VALUES('fixture@example.test','fixture-not-a-login-hash','CUSTOMER',1)");
+        sql(legacy,"INSERT INTO invitation_guests(invitation_id,guest_name,created_at,updated_at) VALUES(1,'Fixture guest',NOW(),NOW())");
+        sql(legacy,"INSERT INTO invitation_share_links(invitation_id,token_hash,created_at,created_by_user_id,guest_id) VALUES(1,REPEAT('a',64),NOW(),1,1)");
+        sql(legacy,"INSERT INTO invitation_rsvp_settings(invitation_id,enabled) VALUES(1,TRUE)");
+        sql(legacy,"INSERT INTO invitation_rsvps(invitation_id,guest_name,response,attendee_count,guest_id,submission_key_hash,created_at,updated_at) VALUES(1,'Fixture guest','ATTENDING',2,1,REPEAT('b',64),NOW(),NOW())");
+        sql(legacy,"INSERT INTO invitation_generation_operations(customer_id,key_hash,request_fingerprint,invitation_id,state,attempt_token,attempts,lease_until,created_at,updated_at) VALUES(1,REPEAT('c',64),REPEAT('d',64),1,'GENERATED',UUID(),1,NOW(),NOW(),NOW())");
+        var before=fixtureRows(legacy);
+        assertThrows(FlywayException.class,()->flyway(legacy).migrate());
+        Flyway.configure().configuration(flyway(legacy).getConfiguration()).baselineVersion("1").load().baseline();
+        assertEquals(1,flyway(legacy).migrate().migrationsExecuted);flyway(legacy).validate();
+        assertEquals(before,fixtureRows(legacy));
+        try(var c=open(legacy);var q=c.createStatement();var r=q.executeQuery("SELECT status,png_path,pdf_path,png_key FROM invitations WHERE id=1")){assertTrue(r.next());assertEquals("GENERATED",r.getString(1));assertEquals("historic.png",r.getString(2));assertEquals("historic.pdf",r.getString(3));assertNull(r.getString(4));}
+        assertEquals(List.of(),SchemaInventory.differences(snapshot(fresh()),snapshot(legacy)));
+        String task4=manual();script(task4,Path.of("src/main/resources/db/manual/V012__invitation_asset_storage.sql"));
+        assertEquals(List.of(),SchemaInventory.differences(snapshot(fresh()),snapshot(task4)));
+        Flyway.configure().configuration(flyway(task4).getConfiguration()).baselineVersion("2").load().baseline();assertEquals(0,flyway(task4).migrate().migrationsExecuted);
+        // Structural drift is a separate check from Flyway checksum validation.
+        sql(task4,"ALTER TABLE invitation_guests DROP CHECK chk_guest_seats");assertFalse(SchemaInventory.differences(snapshot(fresh()),snapshot(task4)).isEmpty());
+    }
+    private Map<String,List<String>> fixtureRows(String url)throws Exception{
+        var result=new TreeMap<String,List<String>>();
+        try(var c=open(url);var q=c.createStatement()){
+            for(String table:List.of("customers","wedding_events","templates","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations")){
+                var rows=new ArrayList<String>();try(var r=q.executeQuery("SELECT * FROM "+table)){while(r.next()){var values=new ArrayList<String>();for(int i=1;i<=r.getMetaData().getColumnCount();i++)values.add(Objects.toString(r.getObject(i)));rows.add(values.toString());}}result.put(table,rows);
+            }
+        }return result;
+    }
+    @Test void changedMissingAndDuplicateMigrationsFailLoudly()throws Exception{
+        String url=fresh();Path changed=Files.createDirectory(temp.resolve("changed"));
+        for(String name:List.of("V001__canonical_pre_storage_schema.sql","V002__immutable_asset_storage.sql"))Files.copy(Path.of("src/main/resources/db/migration",name),changed.resolve(name));
+        Files.writeString(changed.resolve("V002__immutable_asset_storage.sql"),"\nSELECT 1;",StandardOpenOption.APPEND);
+        assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+changed).validate());
+        Path missing=Files.createDirectory(temp.resolve("missing"));Files.copy(Path.of("src/main/resources/db/migration/V001__canonical_pre_storage_schema.sql"),missing.resolve("V001__canonical_pre_storage_schema.sql"));
+        assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+missing).validate());
+        Files.writeString(missing.resolve("V001__duplicate.sql"),"SELECT 1;");assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+missing).migrate());
+        assertThrows(FlywayException.class,()->flyway(url).clean());
+    }
+    @Test void failedMysqlDdlRemainsVisibleAndWrongTargetsAreRejected()throws Exception{
+        String url=DisposableMysql.create("failure");Path scripts=Files.createDirectory(temp.resolve("failure"));
+        Files.writeString(scripts.resolve("V001__partial.sql"),"CREATE TABLE partial_evidence(id BIGINT PRIMARY KEY); ALTER TABLE table_that_does_not_exist ADD COLUMN x INT;");
+        assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+scripts).migrate());
+        assertTrue(snapshot(url).containsKey("partial_evidence"),"MySQL DDL is not transactionally rolled back");
+        assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+scripts).validate());
+        var connection=org.mockito.Mockito.mock(Connection.class);var metadata=org.mockito.Mockito.mock(DatabaseMetaData.class);
+        org.mockito.Mockito.when(connection.getMetaData()).thenReturn(metadata);org.mockito.Mockito.when(metadata.getURL()).thenReturn("jdbc:mysql://localhost:3306/invitemagic");
+        assertThrows(IllegalStateException.class,()->DisposableMysql.verify(connection));
+    }
+}

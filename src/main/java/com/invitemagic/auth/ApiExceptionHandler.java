@@ -17,12 +17,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> status(ResponseStatusException exception) {
         return ResponseEntity.status(exception.getStatusCode()).body(
-                ProblemDetail.forStatusAndDetail(exception.getStatusCode(), exception.getReason()));
+                ProblemDetail.forStatusAndDetail(exception.getStatusCode(), CustomerMessages.detail(exception.getReason())));
     }
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ProblemDetail> unauthenticated(AuthenticationException exception) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).header("WWW-Authenticate", "Bearer")
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Authentication required"));
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, CustomerMessages.detail("Authentication required")));
     }
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> forbidden(AccessDeniedException exception) {
@@ -31,6 +31,10 @@ public class ApiExceptionHandler {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
             org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
     ResponseEntity<ProblemDetail> invalid(Exception exception) {
+        if (exception instanceof MethodArgumentNotValidException invalid
+                && invalid.getBindingResult().hasFieldErrors("language")) {
+            return problem(HttpStatus.BAD_REQUEST, "Unsupported invitation language");
+        }
         return problem(HttpStatus.BAD_REQUEST, "Invalid request");
     }
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -46,13 +50,13 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> unexpected(Exception exception) {
         if (exception instanceof org.springframework.web.ErrorResponse error) {
             return ResponseEntity.status(error.getStatusCode()).body(
-                    ProblemDetail.forStatusAndDetail(error.getStatusCode(), "Request could not be completed"));
+                    ProblemDetail.forStatusAndDetail(error.getStatusCode(), CustomerMessages.detail("Request could not be completed")));
         }
         // Do not log request DTOs, tokens, credentials, SQL bind values, or server paths.
         log.error("event=request_failed exceptionType={}", exception.getClass().getSimpleName());
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Request could not be completed");
     }
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String detail) {
-        return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, detail));
+        return ResponseEntity.status(status).body(ProblemDetail.forStatusAndDetail(status, CustomerMessages.detail(detail)));
     }
 }

@@ -48,7 +48,7 @@ flyway -ignoreMigrationPatterns= -validateMigrationNaming=true migrate
 flyway -ignoreMigrationPatterns= validate
 ```
 
-Fresh migrations execute V001/V002, without any baseline action. Review a separate reference-data step for active templates matching installed assets. No production template records are created by schema migration. Start the app with Flyway disabled and Hibernate validation, then perform authorized feature checks. A second migrate must be a no-op.
+Fresh migrations execute V001, V002 and V003 without any baseline action. Review a separate reference-data step for active templates matching installed assets. No production template records are created by schema migration. Start the app with Flyway disabled and Hibernate validation, then perform authorized feature checks. A second migrate must be a no-op.
 
 ## Existing deployment — explicit adoption after approval
 
@@ -61,16 +61,16 @@ flyway -ignoreMigrationPatterns= -validateMigrationNaming=true migrate
 flyway -ignoreMigrationPatterns= validate
 # Alternative ONLY for a verified V011 structure:
 # flyway -baselineVersion=1 -baselineDescription="Verified V011 adoption" baseline
-# flyway -ignoreMigrationPatterns= migrate  # applies V002 storage DDL, separately approved
+# flyway -ignoreMigrationPatterns= migrate  # applies V002 storage and V003 invitation language
 ```
 
-Confirm `flyway_schema_history`: one successful BASELINE marker at the approved version, and successful SQL rows for migrations after it. Fresh databases have successful SQL rows for 001/002 with checksums. `flyway info` and `validate` must agree. Recheck structure and record counts/relationships/asset references. Startup must pass Hibernate validation. Review existing auth ownership, creation/idempotency, edit, sharing, RSVP and guest flows on the restored copy before rollout.
+Confirm `flyway_schema_history`: one successful BASELINE marker at the approved version, and successful SQL rows for migrations after it. Fresh databases have successful SQL rows for 001, 002 and 003 with checksums. An existing database tracked at 002 runs V003 without a new baseline. V003 gives existing invitation rows the English default while retaining their asset references. `flyway info` and `validate` must agree. Recheck structure and record counts/relationships/asset references. Startup must pass Hibernate validation. Review existing auth ownership, creation/idempotency, edit, sharing, RSVP and guest flows on the restored copy before rollout.
 
 Never run both alternative baseline sequences. A nonempty unbaselined schema must fail migrate; do not bypass the failure with baseline-on-migrate. Do not enable a shared profile that points normal tests at development.
 
 ## Failure, drift and forward fixes
 
-- Modified/missing/duplicate/failed migrations: stop deployment, preserve history and logs, compare the release artifact with approved checksums. Restore accidentally changed migration files from their released artifact; genuine changes belong in a new V003+ migration. Do not edit applied scripts, clear history, turn off validation or run automatic repair.
+- Modified/missing/duplicate/failed migrations: stop deployment, preserve history and logs, compare the release artifact with approved checksums. Restore accidentally changed migration files from their released artifact; genuine changes belong in a new V004+ migration. Do not edit applied scripts, clear history, turn off validation or run automatic repair.
 - Structural drift despite valid history: stop; Flyway checksum validation does not compare every live table definition. Use the strict structure inventory plus Hibernate/constraint tests and DBA review.
 - Partial MySQL DDL: DDL may commit even if the migration subsequently fails. The negative test deliberately leaves a partial table plus failed history in a throwaway schema. On persistent data, stop traffic/migration retries, snapshot the damaged state, inspect every statement, and choose approved backup restoration or a DBA-reviewed forward recovery. Any necessary manual reconciliation/history repair requires a separate explicit approval; never use repair to conceal unknown structure.
 - Rollback: use a verified matching DB+asset backup and compatible application release. Additive changes can sometimes allow a previous reader, but Task 4 key-only records require a compatible reader. Do not blindly reverse DDL, remove history or delete asset files.

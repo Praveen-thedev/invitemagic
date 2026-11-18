@@ -1,6 +1,7 @@
 package com.invitemagic.template;
 
 import com.invitemagic.rendering.SvgTemplateRenderer;
+import com.invitemagic.rendering.CardLanguage;
 import com.invitemagic.rendering.PreviewPngRenderer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,15 +38,20 @@ public class TemplatePreviewService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public byte[] generatePreview(String templateCode) {
+        return generatePreview(templateCode, CardLanguage.EN);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public byte[] generatePreview(String templateCode, CardLanguage language) {
         if (!requests.tryAcquire()) throw PreviewPngRenderer.busy();
         try {
             String code = templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
-            String svg = svgTemplateRenderer.renderPreview(code);
+            String svg = language == CardLanguage.EN ? svgTemplateRenderer.renderPreview(code) : svgTemplateRenderer.renderPreview(code, language);
             if (svg.length() > limits.maxSvgBytes()) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.BAD_REQUEST, "Template preview exceeds limits");
             }
-            String key = "preview-png-v1:" + code + ':' + digest(svg) + ':' + limits.maxWidth()
+            String key = "preview-png-v2:" + code + ':' + language.code() + ':' + digest(svg) + ':' + limits.maxWidth()
                     + ':' + limits.maxHeight() + ':' + limits.maxPixels();
             return cache.get(key, () -> pngRenderer.render(svg));
         } finally {

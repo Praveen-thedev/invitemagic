@@ -71,7 +71,7 @@ public class InvitationGenerationService {
                 pair=recoverReady(claim.invitationId(),reservation.previousToken());
                 if (pair==null) {
                     var stage=files.stage(claim.invitationId(),claim.token());
-                    var generated=renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage);
+                    var generated=renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language());
                     files.validate(claim.invitationId(),stage,generated);
                     pair=files.ready(claim.invitationId(),claim.token(),stage);
                 }

@@ -1,9 +1,11 @@
+import type {Language} from '../i18n/locale';
+
 export interface Profile {id:number;displayName:string;role:string}
 export interface Token {accessToken:string;tokenType:string;expiresIn:number}
 export interface Template {id:number;templateCode:string;templateName:string;category:string|null;previewUrl:string}
 export interface Page<T> {content:T[];number:number;size:number;totalElements:number;totalPages:number}
-export interface Invitation {id:number;eventId:number;templateCode:string;templateName:string;status:string;imageUrl:string|null;pdfUrl:string|null;createdAt:string|null}
-export interface Wedding {brideName:string;groomName:string;weddingDate:string;venue:string;city:string;templateCode:string}
+export interface Invitation {language?:Language;id:number;eventId:number;templateCode:string;templateName:string;status:string;imageUrl:string|null;pdfUrl:string|null;createdAt:string|null}
+export interface Wedding {language?:Language;brideName:string;groomName:string;weddingDate:string;venue:string;city:string;templateCode:string}
 export interface CreatedInvitation {invitationId:number;status:'GENERATED'|'PROCESSING';pngUrl:string|null;pdfUrl:string|null}
 export interface Share {id:number;shareUrl:string;token:string;expiresAt:string|null}
 export interface ShareMetadata {id:number;createdAt:string;expiresAt:string|null;revokedAt:string|null}

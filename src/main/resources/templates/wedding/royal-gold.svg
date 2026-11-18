@@ -44,13 +44,13 @@
   <text x="540" y="205" text-anchor="middle"
         font-family="serif" font-size="38"
         letter-spacing="4" fill="#8a6123">
-    TOGETHER WITH THEIR FAMILIES
+    {{CARD_FAMILY}}
   </text>
 
   <text x="540" y="330" text-anchor="middle"
         font-family="serif" font-size="76"
         font-weight="bold" fill="#702c2c">
-    Wedding Invitation
+    {{CARD_TITLE}}
   </text>
 
   <path d="M330 380 Q540 420 750 380"
@@ -67,7 +67,7 @@
   <text x="540" y="625" text-anchor="middle"
         font-family="serif" font-size="58"
         fill="#702c2c">
-    &amp;
+    {{CARD_AND}}
   </text>
 
   <!-- Groom -->
@@ -84,7 +84,7 @@
   <text x="540" y="910" text-anchor="middle"
         font-family="serif" font-size="36"
         fill="#5e4630">
-    Request the pleasure of your company
+    {{CARD_INVITE}}
   </text>
 
   <!-- Wedding date -->
@@ -105,7 +105,7 @@
   <text x="540" y="1205" text-anchor="middle"
         font-family="serif" font-size="32"
         fill="#8a6123">
-    With love and blessings
+    {{CARD_FOOTER}}
   </text>
 
 </svg>

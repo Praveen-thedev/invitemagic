@@ -1,3 +1,4 @@
+import {appLanguage,translate} from '../i18n/locale';
 import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
@@ -7,24 +8,25 @@ export function apiUrl(path:string):string {
   const base=import.meta.env.DEV?'':(import.meta.env.VITE_API_BASE_URL || '');
   const origin=base?new URL(base).origin:window.location.origin;
   const url=new URL(path,origin);
-  if(url.origin!==origin || !url.pathname.startsWith('/api/v1/')) throw new ApiError(400,'The server returned an invalid resource URL.');
+  if(url.origin!==origin || !url.pathname.startsWith('/api/v1/')) throw new ApiError(400,translate("ui.theServerReturnedAnInvalidResourceUrl"));
   return base?url.href:url.pathname+url.search;
 }
 type Options={method?:string;body?:unknown;auth?:boolean;signal?:AbortSignal;headers?:Record<string,string>};
 async function response(path:string,options:Options={}):Promise<Response> {
   const headers=new Headers(options.headers);
-  if(options.auth){if(!accessToken)throw new ApiError(401,'Please sign in to continue.');headers.set('Authorization',`Bearer ${accessToken}`);}
+  headers.set('Accept-Language', appLanguage());
+  if(options.auth){if(!accessToken)throw new ApiError(401,translate("ui.pleaseSignInToContinue"));headers.set('Authorization',`Bearer ${accessToken}`);}
   const multipart=options.body instanceof FormData;
   if(options.body!==undefined&&!multipart)headers.set('Content-Type','application/json');
   let result:Response;
   try {result=await fetch(apiUrl(path),{method:options.method||'GET',headers,body:options.body===undefined?undefined:multipart?options.body as FormData:JSON.stringify(options.body),signal:options.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});}
-  catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new ApiError(0,'Unable to connect. Check your connection and try again.');}
+  catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new ApiError(0,translate("ui.unableToConnectCheckYourConnectionAndTry"));}
   if(!result.ok){
-    let detail='The request could not be completed.';
+    let detail=translate("ui.theRequestCouldNotBeCompleted");
     try {const problem=await result.json() as {detail?:string};if(problem.detail)detail=problem.detail;}catch{/* No response content to show. */}
-    if(result.status===401&&options.auth){expiryHandler?.();detail='Your session ended. Please sign in again.';}
-    if(result.status===403||result.status===404)detail='This item is unavailable or you do not have access.';
-    if(result.status===429)detail='Too many requests. Please wait a minute before trying again.';
+    if(result.status===401&&options.auth){expiryHandler?.();detail=translate("ui.yourSessionEndedPleaseSignInAgain");}
+    if(result.status===403||result.status===404)detail=translate("ui.thisItemIsUnavailableOrYouDoNot");
+    if(result.status===429)detail=translate("ui.tooManyRequestsPleaseWaitAMinuteBefore");
     throw new ApiError(result.status,detail);
   }
   return result;
@@ -67,4 +69,4 @@ export const api={
   reply:(token:string,body:{response:ResponseStatus;attendeeCount:number})=>request<{id:number}>(`/api/v1/public/guests/${encodeURIComponent(token)}/rsvp`,{method:'POST',body}),
   anonymousReply:(token:string,key:string,body:{guestName:string;response:ResponseStatus;attendeeCount:number;message:string})=>request<{id:number}>(`/api/v1/public/shares/${encodeURIComponent(token)}/rsvps`,{method:'POST',headers:{'Idempotency-Key':key},body}),
 };
-export function frontendShare(share:Share):string{const path=new URL(apiUrl(share.shareUrl),window.location.origin).pathname;const generic=/^\/api\/v1\/public\/invitations\/([A-Za-z0-9_-]{43})$/.exec(path);const guest=/^\/api\/v1\/public\/guests\/([A-Za-z0-9_-]{43})\/invitation$/.exec(path);if(!generic&&!guest)throw new ApiError(400,'Unrecognized sharing URL.');return `${window.location.origin}/${guest?'g':'i'}/${(guest||generic)![1]}`;}
+export function frontendShare(share:Share):string{const path=new URL(apiUrl(share.shareUrl),window.location.origin).pathname;const generic=/^\/api\/v1\/public\/invitations\/([A-Za-z0-9_-]{43})$/.exec(path);const guest=/^\/api\/v1\/public\/guests\/([A-Za-z0-9_-]{43})\/invitation$/.exec(path);if(!generic&&!guest)throw new ApiError(400,translate("ui.unrecognizedSharingUrl"));return `${window.location.origin}/${guest?'g':'i'}/${(guest||generic)![1]}`;}

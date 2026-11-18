@@ -2,6 +2,7 @@ package com.invitemagic.invitation.generation;
 
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.invitation.dto.CreateInvitationRequest;
+import com.invitemagic.rendering.CardLanguage;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -12,10 +13,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Canonical meaningful payload; legacy claimed customer fields never affect ownership or identity. */
-public record GenerationRequest(String bride, String groom, LocalDate date, String venue, String city, String code) {
+public record GenerationRequest(String bride, String groom, LocalDate date, String venue, String city, String code,
+        CardLanguage language) {
     public static GenerationRequest of(CreateInvitationRequest r) {
         return new GenerationRequest(normalize(r.brideName()), normalize(r.groomName()), r.weddingDate(),
-                normalize(r.venue()), normalize(r.city()), normalize(r.templateCode()));
+                normalize(r.venue()), normalize(r.city()), normalize(r.templateCode()), CardLanguage.from(r.language()));
     }
     private static String normalize(String value) {
         return value == null || value.isBlank() ? null : Normalizer.normalize(value.strip(), Normalizer.Form.NFC);
@@ -28,6 +30,8 @@ public record GenerationRequest(String bride, String groom, LocalDate date, Stri
                 out.writeInt(text == null ? -1 : text.length);
                 if (text != null) out.write(text);
             }
+            // The original encoding identifies English, including operations saved before V003.
+            if (language != CardLanguage.EN) out.writeUTF(language.code());
             return hash(HexFormat.of().formatHex(bytes.toByteArray()));
         } catch (IOException e) { throw new IllegalStateException(e); }
     }

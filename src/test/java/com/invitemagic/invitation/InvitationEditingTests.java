@@ -96,7 +96,7 @@ class InvitationEditingTests {
             assertFalse(TransactionSynchronizationManager.isActualTransactionActive(), "Editing must render outside a DB transaction");
             return generated(call.getArgument(1), call.getArgument(3));
         })
-                .when(renderer).render(any(), anyLong(), anyString(), any());
+                .when(renderer).render(any(), anyLong(), anyString(), any(), any());
     }
 
     private InvitationTemplate template(String code, boolean active) {
@@ -199,8 +199,8 @@ class InvitationEditingTests {
         tx.executeWithoutResult(status -> em.find(Invitation.class, id).setTemplate(
                 template("LEGACY_" + UUID.randomUUID().toString().substring(0, 8), true)));
         InvitationRenderer real = new InvitationRenderer(svg);
-        doAnswer(call -> real.render(call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)))
-                .when(renderer).render(any(), anyLong(), anyString(), any());
+        doAnswer(call -> real.render(call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3), call.getArgument(4)))
+                .when(renderer).render(any(), anyLong(), anyString(), any(), any());
         mvc.perform(patch("/api/v1/invitations/" + id).contentType("application/json")
                         .content("{\"templateCode\":\"ROYAL_GOLD\",\"brideName\":\"Meera\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.templateCode").value("ROYAL_GOLD"));
@@ -208,7 +208,7 @@ class InvitationEditingTests {
         try (var pdf = org.apache.pdfbox.Loader.loadPDF(invitations.getFile(id, "pdf").toFile())) {
             assertEquals(1, pdf.getNumberOfPages());
         }
-        verify(renderer).render(argThat(event -> event.getBrideName().equals("Meera")), eq(id), eq("ROYAL_GOLD"), any());
+        verify(renderer).render(argThat(event -> event.getBrideName().equals("Meera")), eq(id), eq("ROYAL_GOLD"), any(), eq(com.invitemagic.rendering.CardLanguage.EN));
     }
 
     @Test
@@ -253,7 +253,7 @@ class InvitationEditingTests {
             Path output = call.getArgument(3);
             Files.write(output.resolve("invitation-" + id + ".png"), new byte[]{42});
             throw new IOException("Simulated PDF failure");
-        }).when(renderer).render(any(), anyLong(), anyString(), any());
+        }).when(renderer).render(any(), anyLong(), anyString(), any(), any());
         mvc.perform(patch("/api/v1/invitations/" + id).contentType("application/json")
                 .content("{\"venue\":\"New\"}")).andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.detail").value(
@@ -270,7 +270,7 @@ class InvitationEditingTests {
             return new InvitationRenderer.GeneratedFiles(
                     Files.write(output.resolve("invitation-" + id + ".png"), new byte[]{42}),
                     Files.createFile(output.resolve("invitation-" + id + ".pdf")));
-        }).when(renderer).render(any(), anyLong(), anyString(), any());
+        }).when(renderer).render(any(), anyLong(), anyString(), any(), any());
         assertEquals(500, assertThrows(ResponseStatusException.class,
                 () -> editing.update(id, venue("New"))).getStatusCode().value());
         assertOriginal();
@@ -295,7 +295,7 @@ class InvitationEditingTests {
             var files = generated(id, call.getArgument(3));
             barrier.await(20, TimeUnit.SECONDS);
             return files;
-        }).when(renderer).render(any(), anyLong(), anyString(), any());
+        }).when(renderer).render(any(), anyLong(), anyString(), any(), any());
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
             List<Future<Integer>> results = new ArrayList<>();
             for (String venue : List.of("First", "Second")) {
@@ -352,7 +352,7 @@ class InvitationEditingTests {
             var files = generated(id, call.getArgument(3));
             assertOriginal();
             return files;
-        }).when(renderer).render(any(), anyLong(), anyString(), any());
+        }).when(renderer).render(any(), anyLong(), anyString(), any(), any());
         editing.update(id, venue("New Palace"));
         assertArrayEquals(com.invitemagic.TestAssets.newPng(), Files.readAllBytes(invitations.getFile(id, "image")));
     }
@@ -361,7 +361,7 @@ class InvitationEditingTests {
     void rendererCannotPublishPathsOutsideItsVersionDirectory() throws Exception {
         long directories = versionDirectoryCount();
         doReturn(new InvitationRenderer.GeneratedFiles(oldPng, oldPdf))
-                .when(renderer).render(any(), anyLong(), anyString(), any());
+                .when(renderer).render(any(), anyLong(), anyString(), any(), any());
         assertEquals(500, assertThrows(ResponseStatusException.class,
                 () -> editing.update(id, venue("New"))).getStatusCode().value());
         assertOriginal();
@@ -371,8 +371,8 @@ class InvitationEditingTests {
     @Test
     void existingCreationCatalogPreviewListingDetailsAndDownloadsStillWork() throws Exception {
         // Initial generation now validates real PNG/PDF contents, not just nonempty test bytes.
-        doAnswer(call -> new InvitationRenderer(svg).render(call.getArgument(0),call.getArgument(1),call.getArgument(2),call.getArgument(3)))
-                .when(renderer).render(any(), anyLong(), anyString(), any());
+        doAnswer(call -> new InvitationRenderer(svg).render(call.getArgument(0),call.getArgument(1),call.getArgument(2),call.getArgument(3),call.getArgument(4)))
+                .when(renderer).render(any(), anyLong(), anyString(), any(), any());
         // Ownership comes from the authenticated principal. The optional legacy phone must still satisfy the DTO contract.
         var created = invitations.createInvitation(new CreateInvitationRequest(null, "Ignored existing customer",
                 "Ananya", "Arjun", LocalDate.of(2099, 2, 15), "Palace", "Delhi", "ROYAL_GOLD"));

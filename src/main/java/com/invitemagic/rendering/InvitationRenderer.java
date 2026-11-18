@@ -45,10 +45,21 @@ public class InvitationRenderer {
             Long invitationId,
             String templateCode,
             Path outputDirectory) throws Exception {
+        return renderCard(event, invitationId, templateCode, outputDirectory, CardLanguage.EN);
+    }
+
+    public GeneratedFiles render(WeddingEvent event, Long invitationId, String templateCode, Path outputDirectory,
+            CardLanguage language) throws Exception {
+        return language == CardLanguage.EN ? render(event, invitationId, templateCode, outputDirectory)
+                : renderCard(event, invitationId, templateCode, outputDirectory, language);
+    }
+
+    private GeneratedFiles renderCard(WeddingEvent event, Long invitationId, String templateCode,
+            Path outputDirectory, CardLanguage language) throws Exception {
 
         Files.createDirectories(outputDirectory);
 
-        String svg = createSvg(event, templateCode);
+        String svg = createSvg(event, templateCode, language);
 
         Path pngPath = outputDirectory.resolve(
                 "invitation-" + invitationId + ".png"
@@ -64,14 +75,12 @@ public class InvitationRenderer {
         return new GeneratedFiles(pngPath, pdfPath);
     }
 
-    private String createSvg(WeddingEvent event, String templateCode) {
+    private String createSvg(WeddingEvent event, String templateCode, CardLanguage language) {
 
         String bride = event.getBrideName();
         String groom = event.getGroomName();
 
-        String date = event.getWeddingDate() == null
-                ? ""
-                : event.getWeddingDate().toString();
+        String date = language.format(event.getWeddingDate());
 
         String venue = event.getVenue() == null
                 ? ""
@@ -90,7 +99,8 @@ public class InvitationRenderer {
                 bride,
                 groom,
                 date,
-                venue
+                venue,
+                language
         );
     }
 

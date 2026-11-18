@@ -9,6 +9,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.ResourceBundle;
+import java.time.LocalDate;
+import java.util.function.Function;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Matcher;
@@ -29,53 +32,57 @@ public class SvgTemplateRenderer {
     private static final Pattern PLACEHOLDER =
             Pattern.compile("\\{\\{([A-Z_]+)}}");
 
-    public String render(
-            String templateCode,
-            String bride,
-            String groom,
-            String date,
-            String venue) {
+    private static final Pattern TEXT_TOKEN = Pattern.compile(
+            "<text\\b([^>]+)>\\s*\\{\\{([A-Z_]+)}}\\s*</text>");
+    private static final Pattern DEVANAGARI = Pattern.compile("\\p{IsDevanagari}");
 
+    public String render(String templateCode, String bride, String groom, String date, String venue) {
+        return render(templateCode, bride, groom, date, venue, CardLanguage.EN);
+    }
+
+    public String render(String templateCode, String bride, String groom, String date, String venue,
+            CardLanguage language) {
         String svg = loadTemplate(templateCode);
-
+        ResourceBundle wording = ResourceBundle.getBundle("messages", language.locale(),
+                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES));
         Map<String, String> values = Map.of(
-                "BRIDE_NAME", XmlTextEscaper.escape(bride),
-                "GROOM_NAME", XmlTextEscaper.escape(groom),
-                "WEDDING_DATE", XmlTextEscaper.escape(date),
-                "VENUE", XmlTextEscaper.escape(venue)
-        );
-
-        Matcher matcher = PLACEHOLDER.matcher(svg);
-
-        StringBuffer result = new StringBuffer();
-
-        while (matcher.find()) {
-
-            String key = matcher.group(1);
-
-            String replacement = values.get(key);
-
-            if (replacement == null) {
-                throw new IllegalArgumentException(
-                        "Unknown SVG placeholder: " + key
-                );
+                "BRIDE_NAME", bride == null ? "" : bride,
+                "GROOM_NAME", groom == null ? "" : groom,
+                "WEDDING_DATE", wording.getString("card.date").replace("{0}", date == null ? "" : date),
+                "VENUE", wording.getString("card.venue").replace("{0}", venue == null ? "" : venue),
+                "CARD_FAMILY", wording.getString("card.family"),
+                "CARD_TITLE", wording.getString("card.title"),
+                "CARD_AND", wording.getString("card.and"),
+                "CARD_INVITE", wording.getString("card.invite"),
+                "CARD_FOOTER", wording.getString("card.footer"));
+        String rendered = replace(TEXT_TOKEN, svg, match -> {
+            String name = match.group(2);
+            String value = values.get(name);
+            if (value == null) throw new IllegalArgumentException("Unknown SVG placeholder: " + name);
+            if (language == CardLanguage.EN && !DEVANAGARI.matcher(value).find()) {
+                return replace(PLACEHOLDER, match.group(), token -> XmlTextEscaper.escape(values.get(token.group(1))));
             }
+            String attributes = match.group(1);
+            int lines = name.equals("VENUE") ? 3 : name.endsWith("_NAME") ? 2 : 1;
+            return ShapedCardText.outline(value, Double.parseDouble(attribute(attributes, "x")),
+                    Double.parseDouble(attribute(attributes, "y")),
+                    Float.parseFloat(attribute(attributes, "font-size")), attribute(attributes, "fill"), lines);
+        });
+        if (PLACEHOLDER.matcher(rendered).find()) throw new IllegalStateException("Unresolved SVG placeholders");
+        return rendered;
+    }
 
-            matcher.appendReplacement(
-                    result,
-                    Matcher.quoteReplacement(replacement)
-            );
-        }
+    private static String attribute(String attributes, String name) {
+        var matcher = Pattern.compile("(?:^|\\s)" + name + "=\"([^\"]+)\"").matcher(attributes);
+        if (!matcher.find()) throw new IllegalStateException("Missing template text attribute " + name);
+        return matcher.group(1);
+    }
 
-        matcher.appendTail(result);
-
-        if (PLACEHOLDER.matcher(result).find()) {
-            throw new IllegalStateException(
-                    "Unresolved SVG placeholders"
-            );
-        }
-
-        return result.toString();
+    private static String replace(Pattern pattern, String value, Function<Matcher, String> replacement) {
+        var matcher = pattern.matcher(value);
+        var result = new StringBuilder();
+        while (matcher.find()) matcher.appendReplacement(result, Matcher.quoteReplacement(replacement.apply(matcher)));
+        return matcher.appendTail(result).toString();
     }
 
     private static final Map<String, String> TEMPLATE_RESOURCES =
@@ -140,16 +147,12 @@ public class SvgTemplateRenderer {
         }
     }
     public String renderPreview(String templateCode) {
+        return render(templateCode, "Ananya", "Arjun", "15 February 2027", "The Grand Palace, New Delhi");
+    }
 
-        Map<String, String> sampleData = Map.of(
-                "BRIDE_NAME", "Ananya",
-                "GROOM_NAME", "Arjun",
-                "WEDDING_DATE", "15 February 2027",
-                "VENUE", "The Grand Palace, New Delhi"
-        );
-
-        return render(templateCode, sampleData.get("BRIDE_NAME"),sampleData.get("GROOM_NAME"),
-                sampleData.get("WEDDING_DATE"),
-                sampleData.get("VENUE"));
+    public String renderPreview(String templateCode, CardLanguage language) {
+        if (language == CardLanguage.EN) return renderPreview(templateCode);
+        return render(templateCode, "प्रिया", "श्री अर्जुन", language.format(LocalDate.of(2027, 2, 15)),
+                "क्षेत्र सभागार, नई दिल्ली", language);
     }
 }

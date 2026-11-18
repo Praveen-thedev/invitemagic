@@ -105,6 +105,49 @@ class ReliableGenerationTests {
                 GenerationRequest.of(request),templates.findByTemplateCodeAndActiveTrue("ROYAL_GOLD").orElseThrow().getId());
     }
 
+    @Test void localizedCreationValidatesLanguageAndRetriesThePersistedHindiCard() throws Exception {
+        String key = UUID.randomUUID().toString();
+        String url = "/api/v1/invitations";
+        String legacy = """
+                {"brideName":"श्री प्रिया & Riya","groomName":"अर्जुन","weddingDate":"2099-02-15",
+                 "venue":"क्षेत्र <Hall>","city":"नई दिल्ली","templateCode":"ROYAL_GOLD"}
+                """.strip();
+        String prefix = legacy.substring(0, legacy.length() - 1) + ",";
+        for (String value : List.of("\"fr\"", "\"\"", "\"HI\"")) {
+            mvc.perform(post(url).header("Accept-Language", "hi-IN").contentType("application/json")
+                            .content(prefix + "\"language\":" + value + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("निमंत्रण की भाषा English (en) या हिन्दी (hi) होनी चाहिए।"));
+        }
+
+        String hindi = prefix + "\"language\":\"hi\"}";
+        doThrow(new IOException("fixture failure")).doCallRealMethod().when(renderer).render(
+                any(), anyLong(), anyString(), any(), eq(com.invitemagic.rendering.CardLanguage.HI));
+        mvc.perform(post(url).header("Idempotency-Key", key).header("Accept-Language", "en")
+                .contentType("application/json").content(hindi)).andExpect(status().isServiceUnavailable());
+        mvc.perform(post(url).header("Idempotency-Key", key).header("Accept-Language", "hi")
+                .contentType("application/json").content(legacy)).andExpect(status().isConflict());
+        var result = mvc.perform(post(url).header("Idempotency-Key", key).header("Accept-Language", "hi")
+                        .contentType("application/json").content(hindi))
+                .andExpect(status().isCreated()).andReturn();
+        long id = json.readTree(result.getResponse().getContentAsByteArray()).get("invitationId").asLong();
+        assertEquals("hi", invitations.getInvitation(id).language());
+        tx.executeWithoutResult(transaction -> {
+            var wedding = invitationRows.findById(id).orElseThrow().getEvent();
+            assertEquals("श्री प्रिया & Riya", wedding.getBrideName());
+            assertEquals("क्षेत्र <Hall>", wedding.getVenue());
+        });
+        assertNotNull(ImageIO.read(invitations.getFile(id, "image").toFile()));
+        assertEquals(2, row(key).getAttempts());
+
+        for (String english : List.of(legacy, prefix + "\"language\":null}")) {
+            var created = mvc.perform(post(url).header("Accept-Language", "hi").contentType("application/json").content(english))
+                    .andExpect(status().isCreated()).andReturn();
+            long englishId = json.readTree(created.getResponse().getContentAsByteArray()).get("invitationId").asLong();
+            assertEquals("en", invitations.getInvitation(englishId).language());
+        }
+    }
+
     @Test void successfulReplayAndLostResponseUseOneIdentityAndOneRender() throws Exception {
         String key=UUID.randomUUID().toString();
         var first=invitations.createInvitation(request,key);

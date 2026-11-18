@@ -61,3 +61,104 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(await page.evaluate(()=>localStorage.length)).toBe(0);
   await guestPage.close();await publicPage.close();await otherPage.close();
 });
+
+test('keeps card language independent, persists Hindi UI, and checks desktop and mobile routes', async ({page,request}) => {
+  const login=`hindi-e2e-${randomUUID()}@example.test`,password=randomUUID()+'Az9!';
+  const phone='7'+String(Date.now());
+  expect((await request.post('/api/v1/auth/register',{data:{login,password,displayName:'प्रिया Test',phoneNumber:phone}})).status()).toBe(201);
+  const {accessToken}=await (await request.post('/api/v1/auth/login',{data:{login,password}})).json() as {accessToken:string};
+  const headers={Authorization:`Bearer ${accessToken}`};
+  async function signIn(emailLabel:string,passwordLabel:string,button:string){
+    await page.getByLabel(emailLabel).fill(login);
+    await page.getByLabel(passwordLabel,{exact:true}).fill(password);
+    await page.getByRole('button',{name:button,exact:true}).click();
+    await expect(page).toHaveURL(/\/(dashboard|invitations\/\d+)$/);
+  }
+  await page.goto('/login');
+  await signIn('Email address','Password','Sign in');
+  await page.getByRole('link',{name:/Create an invitation/}).click();
+  await page.getByLabel('Bride’s name').fill('श्री प्रिया & Family');
+  await page.getByLabel('Invitation language').selectOption('hi');
+  await page.getByRole('button',{name:'Generate invitation'}).click();
+  await expect(page.getByRole('alert')).toContainText('Complete this field');
+  await page.getByLabel('App language').selectOption('hi');
+  await expect(page.getByRole('alert')).toContainText('यह फ़ील्ड भरें');
+  await expect(page.getByLabel('दुल्हन का नाम')).toHaveValue('श्री प्रिया & Family');
+  await expect(page.getByLabel('निमंत्रण की भाषा')).toHaveValue('hi');
+  await page.getByLabel('ऐप की भाषा').selectOption('en');
+
+  async function generate(language:'en'|'hi',card:'en'|'hi'){
+    const labels=language==='en'?
+      ['Bride’s name','Groom’s name','Wedding date','Venue','Invitation design','Invitation language','Generate invitation']:
+      ['दुल्हन का नाम','दूल्हे का नाम','विवाह तिथि','स्थान','निमंत्रण का डिज़ाइन','निमंत्रण की भाषा','निमंत्रण तैयार करें'];
+    await page.getByLabel(labels[0],{exact:true}).fill('श्री प्रिया & Family');
+    await page.getByLabel(labels[1],{exact:true}).fill('अर्जुन Kumar');
+    await page.getByLabel(labels[2],{exact:true}).fill('2099-02-15');
+    await page.getByLabel(labels[3],{exact:true}).fill('क्षेत्र <Hall>');
+    await page.getByLabel(labels[4],{exact:true}).selectOption('ROYAL_GOLD');
+    await page.getByLabel(labels[5],{exact:true}).selectOption(card);
+    const submission=page.waitForRequest(req=>req.method()==='POST'&&req.url().endsWith('/api/v1/invitations'));
+    await page.getByRole('button',{name:labels[6],exact:true}).click();
+    expect((await submission).postDataJSON()).toMatchObject({language:card,venue:'क्षेत्र <Hall>'});
+    await expect(page).toHaveURL(/\/invitations\/\d+$/,{timeout:45000});
+    return new URL(page.url()).pathname.split('/').at(-1)!;
+  }
+  const hindi=await generate('en','hi');
+  await page.getByLabel('App language').selectOption('hi');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang','hi');
+  await page.goto('/login');
+  await signIn('ईमेल पता','पासवर्ड','साइन इन करें');
+  await page.getByRole('link',{name:'डैशबोर्ड',exact:true}).click();
+  await page.getByRole('link',{name:'निमंत्रण बनाएँ',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'निमंत्रण बनाएँ'})).toBeVisible();
+  const english=await generate('hi','en');
+  for(const [id,language] of [[hindi,'hi'],[english,'en']]){
+    expect((await (await request.get(`/api/v1/invitations/${id}`,{headers})).json()).language).toBe(language);
+    for(const asset of ['image','pdf']){
+      const url=`/api/v1/invitations/${id}/${asset}`;
+      const en=await request.get(url,{headers:{...headers,'Accept-Language':'en'}});
+      const hi=await request.get(url,{headers:{...headers,'Accept-Language':'hi'}});
+      expect(en.ok()&&hi.ok()).toBe(true);
+      expect((await en.body()).equals(await hi.body())).toBe(true);
+    }
+  }
+  const share=await request.post(`/api/v1/invitations/${hindi}/share-links`,{headers,data:{}});
+  expect(share.status()).toBe(201);
+  const {token}=await share.json() as {token:string};
+  const guest = await request.post(`/api/v1/invitations/${hindi}/guests`,{
+    headers,data:{guestName:'परीक्षण अतिथि',invitedSeats:2},
+  });
+  expect(guest.status()).toBe(201);
+  const {id:guestId}=await guest.json() as {id:number};
+  const guestShare=await request.post(`/api/v1/invitations/${hindi}/guests/${guestId}/share-links`,{headers,data:{}});
+  expect(guestShare.status()).toBe(201);
+  const {token:guestToken}=await guestShare.json() as {token:string};
+  const routes=[
+    ['/','An invitation.','एक निमंत्रण।'],['/templates','A first impression to treasure','एक यादगार पहली झलक'],
+    ['/templates/ROYAL_GOLD','Royal Gold','शाही सुनहरा विवाह'],['/dashboard','Welcome','स्वागत है'],
+    ['/account','प्रिया Test','प्रिया Test'],['/invitations','Your invitations','आपके निमंत्रण'],
+    ['/invitations/new','Create invitation','निमंत्रण बनाएँ'],
+    [`/invitations/${hindi}`,'Share your celebration','अपना उत्सव साझा करें'],
+    [`/invitations/${hindi}/edit`,'Refine your invitation','निमंत्रण में बदलाव करें'],
+    [`/invitations/${hindi}/guests`,'Your guest list','आपके मेहमानों की सूची'],
+    [`/invitations/${hindi}/rsvps`,'Responses & attendance','जवाब और उपस्थिति'],
+    [`/i/${token}`,'Kindly reply','कृपया जवाब दें'],
+    [`/g/${guestToken}`,'Kindly reply','कृपया जवाब दें'],
+    ['/login','Welcome back','फिर से स्वागत है'],['/register','Begin your story','अपनी कहानी शुरू करें'],
+    ['/unavailable','This page isn’t available','यह पृष्ठ उपलब्ध नहीं है'],
+  ];
+  for(const language of ['hi','en'] as const){
+    if(language==='en') await page.getByLabel('ऐप की भाषा',{exact:true}).selectOption('en');
+    for(const [path,englishText,hindiText] of routes){
+      await page.evaluate(next=>{history.pushState(null,'',next);window.dispatchEvent(new PopStateEvent('popstate'));},path);
+      const heading=language==='hi'?hindiText:englishText;
+      await expect(page.getByRole('heading').filter({hasText:heading}).first()).toBeVisible();
+      for(const width of [1280,360]){
+        await page.setViewportSize({width,height:850});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),`${language} ${heading} at ${width}px`).toBe(true);
+        if(path==='/invitations/new') await page.screenshot({path:`test-results/create-${language}-${width}.png`,fullPage:true});
+      }
+    }
+  }
+});

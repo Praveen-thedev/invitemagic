@@ -10,5 +10,6 @@ public record InvitationDetailResponse(
         String status,
         String imageUrl,
         String pdfUrl,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        String language
 ) {}

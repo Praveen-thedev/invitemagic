@@ -3,6 +3,7 @@ package com.invitemagic.auth;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -68,7 +69,8 @@ public class SecurityConfiguration {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, UserAccountRepository users, JwtDecoder decoder) throws Exception {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UserAccountRepository users, JwtDecoder decoder,
+            @Value("${management.server.port:-1}") int managementPort) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Credentials are exclusively explicit Authorization headers, never cookies or sessions.
                 .csrf(csrf -> csrf.disable())
@@ -76,6 +78,11 @@ public class SecurityConfiguration {
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable())
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(request -> request.getLocalPort() == managementPort
+                                && "127.0.0.1".equals(request.getRemoteAddr())
+                                && HttpMethod.GET.matches(request.getMethod())
+                                && ("/actuator/health/liveness".equals(request.getRequestURI())
+                                || "/actuator/health/readiness".equals(request.getRequestURI()))).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/shares/*/rsvps").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/v1/public/guests/*/invitation","/api/v1/public/guests/*/image","/api/v1/public/guests/*/pdf").permitAll()

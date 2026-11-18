@@ -48,3 +48,4 @@ node_modules/
 !/frontend/.env.example
 /frontend/.e2e-fixture-accounts
 /frontend/test-results-production/
+/.env

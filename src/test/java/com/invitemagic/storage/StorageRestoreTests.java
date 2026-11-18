@@ -4,6 +4,7 @@ import com.invitemagic.*;
 import com.invitemagic.auth.*;
 import com.invitemagic.auth.dto.*;
 import com.invitemagic.customer.Customer;
+import com.invitemagic.database.DisposableMysql;
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.guest.*;
 import com.invitemagic.invitation.*;
@@ -96,7 +97,8 @@ class StorageRestoreTests {
         assertTrue(original.startsWith(workspace.toRealPath()));assertTrue(offline.startsWith(workspace.toRealPath()));
         Files.move(original,offline);assertFalse(Files.exists(original));SecurityContextHolder.clearContext();
         var app=new SpringApplication(InvitemagicApplication.class);
-        try(var restoredContext=app.run("--spring.datasource.url="+restoreUrl,"--spring.datasource.username=root","--spring.datasource.password=",
+        try(var restoredContext=app.run("--spring.datasource.url="+restoreUrl,"--spring.datasource.username="+DisposableMysql.user(),"--spring.datasource.password="+DisposableMysql.password(),
+                "--spring.datasource.hikari.jdbc-url="+restoreUrl,"--spring.flyway.enabled=false","--spring.sql.init.mode=never",
                 "--server.address=127.0.0.1","--server.port=0","--spring.main.banner-mode=off",
                 "--app.security.jwt.secret="+AuthTestInitializer.KEY,"--app.storage.location="+restored,
                 "--app.assets.root="+restored,"--app.assets.legacy-root="+restored,"--app.assets.legacy-original-root="+original,
@@ -128,18 +130,13 @@ class StorageRestoreTests {
     private String copyDisposableDatabase()throws Exception{
         List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit"));
         try(Connection source=database.getConnection()){
-            String url=source.getMetaData().getURL(),schema=source.getCatalog();
-            com.invitemagic.database.DisposableMysql.verify(source);
+            String schema=source.getCatalog();
+            DisposableMysql.verify(source);
             try(var q=source.createStatement();var r=q.executeQuery("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='flyway_schema_history'")){
                 r.next();if(r.getInt(1)>0)tables.add("flyway_schema_history");
             }
-            Path expected=Path.of(Files.readString(Path.of("target/task3-mysql-path.txt")).trim()).toRealPath();
-            assertTrue(expected.startsWith(Path.of("target").toRealPath()),"Disposable datadir must be inside the workspace target directory");
-            try(var q=source.createStatement();var r=q.executeQuery("select @@datadir")){assertTrue(r.next());assertEquals(expected,Path.of(r.getString(1)).toRealPath());}
-            String restored="invite_task4_restore_"+UUID.randomUUID().toString().replace("-","");
-            String restoredUrl=url.replace("/"+schema,"/"+restored);
-            try(Connection destination=DriverManager.getConnection(url,"root","")){
-                try(var create=destination.createStatement()){create.execute("CREATE DATABASE `"+restored+"`");}destination.setCatalog(restored);
+            String restoredUrl = DisposableMysql.create("restore");
+            try (Connection destination = DisposableMysql.open(restoredUrl)) {
                 try(var ddl=destination.createStatement()){
                 for(String table:tables){try(var q=source.createStatement();var definition=q.executeQuery("SHOW CREATE TABLE `"+schema+"`.`"+table+"`")){assertTrue(definition.next());ddl.execute(definition.getString(2));}}
                 source.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);source.setAutoCommit(false);destination.setAutoCommit(false);

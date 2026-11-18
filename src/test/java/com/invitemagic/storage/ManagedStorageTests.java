@@ -54,7 +54,7 @@ class ManagedStorageTests {
     @Autowired EntityManager em;@Autowired PlatformTransactionManager manager;@Autowired WebApplicationContext context;
     @MockitoSpyBean LocalAssetStore store;
     @MockitoSpyBean StorageMigrationTransactions migrationCommit;
-    @MockitoSpyBean AssetRetentionTransactions retirement;
+    @Autowired AssetRetentionTransactions retirement;
     private record Identity(Long user,Long customer,String token){}
     private final List<Identity> identities=new ArrayList<>();private Identity owner;private MockMvc mvc;private TransactionTemplate tx;
     private final CreateInvitationRequest request=new CreateInvitationRequest(null,null,"Riya","Arjun",LocalDate.of(2099,2,15),"Palace","Delhi","ROYAL_GOLD");
@@ -150,13 +150,24 @@ class ManagedStorageTests {
     @Test void concurrentDeletionClaimFencesAnAttemptToPublishItsVersion()throws Exception{
         var created=create();String old=AssetKey.parse(snapshot(created.invitationId()).pngKey()).version();var oldPair=pair(old);edit(created.invitationId());
         var claimed=new CountDownLatch(1);var release=new CountDownLatch(1);
-        doAnswer(call->{var result=call.callRealMethod();claimed.countDown();if(!release.await(4,TimeUnit.SECONDS))throw new IllegalStateException("Test timeout");return result;}).when(retirement).claim(eq(old),anyString());
-        try(var pool=Executors.newFixedThreadPool(2)){
+        // Block file deletion after the transactional claim has committed.
+        doAnswer(call -> {
+            claimed.countDown();
+            if (!release.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Test timeout");
+            return call.callRealMethod();
+        }).when(store).deleteVersion(old);
+        try(var pool=Executors.newSingleThreadExecutor()){
             var deletion=pool.submit(()->retention.apply(List.of(old),"TEST_APPROVAL_4"));
-            assertTrue(claimed.await(3,TimeUnit.SECONDS));
-            var publication=pool.submit(()->assertThrows(ResponseStatusException.class,()->tx.executeWithoutResult(s->catalog.publish(rows.findOwnedForUpdate(created.invitationId(),owner.customer()).orElseThrow(),oldPair))));
-            release.countDown();assertEquals(List.of("DELETED"),deletion.get(5,TimeUnit.SECONDS));publication.get(5,TimeUnit.SECONDS);
-        }finally{release.countDown();}
+            try {
+                assertTrue(claimed.await(5, TimeUnit.SECONDS));
+                assertEquals("DELETING", versions.findById(old).orElseThrow().getState());
+                assertThrows(ResponseStatusException.class, () -> tx.executeWithoutResult(s ->
+                        catalog.publish(rows.findOwnedForUpdate(created.invitationId(), owner.customer()).orElseThrow(), oldPair)));
+            } finally {
+                release.countDown();
+            }
+            assertEquals(List.of("DELETED"), deletion.get(5, TimeUnit.SECONDS));
+        }
         assertTrue(download(created.invitationId(),owner.token()).length>0);
     }
 

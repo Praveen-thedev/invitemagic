@@ -16,6 +16,10 @@ public class LegacyAssetResolver {
         this.policy=policy;readRoot=Path.of(policy.legacyRoot()).toAbsolutePath().normalize();
         if(policy.requireAbsoluteRoot()&&!Path.of(policy.legacyRoot()).isAbsolute())throw new IOException("Configure absolute legacy read root");
         if(policy.requireExistingRoot()&&!Files.isDirectory(readRoot,LinkOption.NOFOLLOW_LINKS))throw new IOException("Provision the legacy read root before startup");
+        if (policy.requireExistingRoot()) {
+            LocalAssetStore.rejectLinks(readRoot);
+            if (!Files.isReadable(readRoot)) throw new IOException("Legacy read root must be readable");
+        }
         String configured=policy.legacyOriginalRoot();
         original=(configured==null||configured.isBlank()?readRoot.toString():configured).replace('\\','/').replaceAll("/+$","");
         windows=original.matches("^[A-Za-z]:/.*");

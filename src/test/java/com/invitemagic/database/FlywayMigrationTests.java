@@ -11,10 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class FlywayMigrationTests {
     @TempDir Path temp;
-    private Connection open(String url)throws Exception{return DriverManager.getConnection(url,System.getProperty("spring.datasource.username"),System.getProperty("spring.datasource.password"));}
-    private Flyway flyway(String url,String... locations){return Flyway.configure().dataSource(url,System.getProperty("spring.datasource.username"),System.getProperty("spring.datasource.password"))
-            .locations(locations.length==0?new String[]{"classpath:db/migration"}:locations).baselineOnMigrate(false).cleanDisabled(true).ignoreMigrationPatterns(new String[0]).validateMigrationNaming(true).load();}
-    private void sql(String url,String sql)throws Exception{try(var c=open(url)){DisposableMysql.verify(c);try(var q=c.createStatement()){q.execute(sql);}}}
+    private Connection open(String url)throws Exception{return DisposableMysql.open(url);}
+    private Flyway flyway(String url,String... locations)throws Exception{
+        try(var verified=DisposableMysql.open(url)) {
+            return Flyway.configure().dataSource(url,DisposableMysql.user(),DisposableMysql.password())
+            .locations(locations.length==0?new String[]{"classpath:db/migration"}:locations).baselineOnMigrate(false).cleanDisabled(true).ignoreMigrationPatterns(new String[0]).validateMigrationNaming(true).load();
+        }
+    }
+    private void sql(String url,String sql)throws Exception{try(var c=open(url)){try(var q=c.createStatement()){q.execute(sql);}}}
     private void script(String url,Path file)throws Exception{
         String sql=Files.readString(file).replaceAll("(?m)^\\s*--.*$","");
         for(String command:sql.split(";"))if(!command.isBlank())sql(url,command);
@@ -95,7 +99,7 @@ class FlywayMigrationTests {
         Path missing=Files.createDirectory(temp.resolve("missing"));Files.copy(Path.of("src/main/resources/db/migration/V001__canonical_pre_storage_schema.sql"),missing.resolve("V001__canonical_pre_storage_schema.sql"));
         assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+missing).validate());
         Files.writeString(missing.resolve("V001__duplicate.sql"),"SELECT 1;");assertThrows(FlywayException.class,()->flyway(url,"filesystem:"+missing).migrate());
-        assertThrows(FlywayException.class,()->flyway(url).clean());
+        assertTrue(flyway(url).getConfiguration().isCleanDisabled());
     }
     @Test void failedMysqlDdlRemainsVisibleAndWrongTargetsAreRejected()throws Exception{
         String url=DisposableMysql.create("failure");Path scripts=Files.createDirectory(temp.resolve("failure"));

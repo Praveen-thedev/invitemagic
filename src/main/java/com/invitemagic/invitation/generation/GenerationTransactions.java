@@ -13,10 +13,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.Path;
 import java.time.*;
 import com.invitemagic.storage.AssetCatalog;
+import com.invitemagic.rendering.CardLanguage;
 
 @Service
 public class GenerationTransactions {
-    public record Snapshot(Long operationId,Long invitationId,String state,String token,int attempts,Instant leaseUntil,Instant retryAfter) {}
+    public record Snapshot(Long operationId,Long invitationId,String state,String token,int attempts,Instant leaseUntil,Instant retryAfter,CardLanguage language) {}
     public record Claim(Snapshot snapshot,boolean acquired,String previousToken) {}
     private final GenerationOperationRepository operations;
     private final InvitationRepository invitations;
@@ -34,7 +35,7 @@ public class GenerationTransactions {
         this.templates=templates; this.policy=policy; this.clock=clock;this.assets=assets;
     }
     private Snapshot snapshot(GenerationOperation op) {
-        return new Snapshot(op.getId(),op.getInvitation().getId(),op.getState(),op.getToken(),op.getAttempts(),op.getLeaseUntil(),op.getRetryAfter());
+        return new Snapshot(op.getId(),op.getInvitation().getId(),op.getState(),op.getToken(),op.getAttempts(),op.getLeaseUntil(),op.getRetryAfter(),op.getInvitation().cardLanguage());
     }
     // MySQL DATETIME(6) cannot round a zero-backoff deadline into the future.
     private Instant now() { return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS); }
@@ -68,7 +69,7 @@ public class GenerationTransactions {
         }
         var template=activeTemplate(request.code(),expectedTemplate);
         var event=events.save(new WeddingEvent(customers.getReferenceById(customer),request.bride(),request.groom(),request.date(),request.venue(),request.city()));
-        var invitation=new Invitation(event,template); invitation.setStatus("PROCESSING");
+        var invitation=new Invitation(event,template,request.language()); invitation.setStatus("PROCESSING");
         invitations.saveAndFlush(invitation);
         var op=operations.saveAndFlush(new GenerationOperation(customer,key,fingerprint,invitation,now,policy.leaseSeconds()));
         return new Claim(snapshot(op),true,null);

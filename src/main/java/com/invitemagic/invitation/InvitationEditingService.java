@@ -6,6 +6,7 @@ import com.invitemagic.event.WeddingEventRepository;
 import com.invitemagic.invitation.dto.InvitationDetailResponse;
 import com.invitemagic.invitation.dto.UpdateInvitationRequest;
 import com.invitemagic.rendering.InvitationRenderer;
+import com.invitemagic.rendering.CardLanguage;
 import com.invitemagic.template.InvitationTemplate;
 import com.invitemagic.template.TemplateService;
 import org.slf4j.Logger;
@@ -92,7 +93,7 @@ public class InvitationEditingService {
                     value(request.getWeddingDate(), snapshot.date()),
                     value(request.getVenue(), snapshot.venue()),
                     value(request.getCity(), snapshot.city()));
-            return new Prepared(snapshot, event, template.getId(), code);
+            return new Prepared(snapshot, event, template.getId(), code, invitation.cardLanguage());
         });
 
         Path directory = null;
@@ -103,7 +104,7 @@ public class InvitationEditingService {
             directory = Files.createTempDirectory(storage, "invitation-" + id + "-v-");
             Path output = directory;
             InvitationRenderer.GeneratedFiles files = renderer.render(
-                    prepared.event(), id, prepared.templateCode(), output);
+                    prepared.event(), id, prepared.templateCode(), output, prepared.language());
             verifyFile(files.png(), output.resolve("invitation-" + id + ".png"));
             verifyFile(files.pdf(), output.resolve("invitation-" + id + ".pdf"));
             generationFiles.validate(id,output,files);
@@ -193,7 +194,7 @@ public class InvitationEditingService {
         return new ResponseStatusException(status, reason);
     }
 
-    private record Prepared(Snapshot snapshot, WeddingEvent event, Long templateId, String templateCode) {}
+    private record Prepared(Snapshot snapshot, WeddingEvent event, Long templateId, String templateCode, CardLanguage language) {}
 
     // Compared under a DB row lock; changed event IDs and immutable file paths act as a revision token.
     private record Snapshot(Long eventId, Long customerId, Long templateId, String status,

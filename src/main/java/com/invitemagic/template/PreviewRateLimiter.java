@@ -1,6 +1,7 @@
 package com.invitemagic.template;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.invitemagic.auth.CustomerMessages;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
 import java.util.LinkedHashMap;
@@ -26,7 +27,10 @@ public class PreviewRateLimiter implements HandlerInterceptor {
         response.setHeader("Retry-After", Long.toString(limits.rateWindowSeconds()));
         response.setHeader("Cache-Control", "no-store");
         response.setContentType("application/problem+json");
-        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Too Many Requests\",\"status\":429,\"detail\":\"Too many preview requests; retry later\"}");
+        var locale = CustomerMessages.locale(request);
+        if (locale.getLanguage().equals("hi")) response.setCharacterEncoding("UTF-8");
+        String detail = CustomerMessages.detail("Too many preview requests; retry later", locale);
+        response.getWriter().write("{\"type\":\"about:blank\",\"title\":\"Too Many Requests\",\"status\":429,\"detail\":\"" + detail + "\"}");
         return false;
     }
 

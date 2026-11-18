@@ -31,6 +31,18 @@ public record CreateInvitationRequest(
         String city,
 
         @NotBlank
-        String templateCode
+        String templateCode,
 
-) {}
+        @Pattern(regexp = "en|hi")
+        String language
+
+) {
+    public CreateInvitationRequest {
+        if (language == null) language = "en";
+    }
+
+    public CreateInvitationRequest(String phoneNumber, String customerName, String brideName,
+            String groomName, LocalDate weddingDate, String venue, String city, String templateCode) {
+        this(phoneNumber, customerName, brideName, groomName, weddingDate, venue, city, templateCode, "en");
+    }
+}

@@ -41,10 +41,10 @@ final class AuthRequestFilter extends OncePerRequestFilter {
                 catch(java.security.NoSuchAlgorithmException e) { throw new ServletException("Hash unavailable"); }
                 if(!allow("rsvp-ip:"+request.getRemoteAddr()) || !allow("rsvp-token:"+digest)) {
                     response.setHeader("Retry-After","60");
-                    SecurityResponses.write(response,429,"Too many RSVP submissions; retry later"); return;
+                    SecurityResponses.write(request, response,429,"Too many RSVP submissions; retry later"); return;
                 }
                 byte[] body=request.getInputStream().readNBytes(8193);
-                if(body.length>8192) { SecurityResponses.write(response,413,"RSVP request too large"); return; }
+                if(body.length>8192) { SecurityResponses.write(request, response,413,"RSVP request too large"); return; }
                 final var input=new java.io.ByteArrayInputStream(body);
                 request=new jakarta.servlet.http.HttpServletRequestWrapper(request) {
                     @Override public jakarta.servlet.ServletInputStream getInputStream() {
@@ -64,7 +64,7 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         }
         if ((path.startsWith("/api/v1/public/invitations/") || path.startsWith("/api/v1/public/guests/")) && !allow("share:" + request.getRemoteAddr())) {
             response.setHeader("Retry-After", "60");
-            SecurityResponses.write(response, 429, "Too many requests; retry later");
+            SecurityResponses.write(request, response, 429, "Too many requests; retry later");
             return;
         }
         if (request.getMethod().equals("POST")
@@ -72,7 +72,7 @@ final class AuthRequestFilter extends OncePerRequestFilter {
                 && !allow(request.getRemoteAddr())) {
             log.warn("event=auth_rate_limited");
             response.setHeader("Retry-After", "60");
-            SecurityResponses.write(response, 429, "Too many authentication attempts; retry later");
+            SecurityResponses.write(request, response, 429, "Too many authentication attempts; retry later");
             return;
         }
         chain.doFilter(request, response);

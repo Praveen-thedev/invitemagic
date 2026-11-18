@@ -7,4 +7,9 @@ test('Spring Boot serves the built SPA and preserves API authorization',async({p
   expect((await request.get('/app.js')).status()).toBe(200);
   expect((await request.get('/app.css')).status()).toBe(200);
   await page.goto('/#catalog');await expect(page).toHaveURL(/\/templates$/);
+  await page.getByLabel('App language',{exact:true}).selectOption('hi');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang','hi');
+  await expect(page.getByRole('heading',{name:'एक यादगार पहली झलक'})).toBeVisible();
+
 });

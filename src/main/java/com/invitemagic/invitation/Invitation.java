@@ -2,6 +2,7 @@ package com.invitemagic.invitation;
 
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.template.InvitationTemplate;
+import com.invitemagic.rendering.CardLanguage;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -31,6 +32,9 @@ public class Invitation {
 
     @Column(nullable = false)
     private String status;
+
+    @Column(nullable = false, length = 2, updatable = false)
+    private String language = "en";
 
     public void setId(Long id) {
         this.id = id;
@@ -70,10 +74,17 @@ public class Invitation {
     protected Invitation() {}
 
     public Invitation(WeddingEvent event, InvitationTemplate template) {
+        this(event, template, CardLanguage.EN);
+    }
+
+    public Invitation(WeddingEvent event, InvitationTemplate template, CardLanguage language) {
         this.event = event;
         this.template = template;
+        this.language = language.code();
         this.status = "GENERATED";
     }
+
+    public CardLanguage cardLanguage() { return CardLanguage.from(language); }
 
     public void setFiles(String pngPath, String pdfPath) {
         this.pngPath = pngPath;

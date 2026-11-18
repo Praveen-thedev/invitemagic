@@ -1,6 +1,9 @@
 package com.invitemagic.template;
 
 import com.invitemagic.template.dto.TemplateResponse;
+import com.invitemagic.rendering.CardLanguage;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,9 +32,16 @@ public class TemplateController {
             produces = MediaType.IMAGE_PNG_VALUE
     )
     public ResponseEntity<byte[]> preview(
-            @PathVariable String templateCode) throws Exception {
+            @PathVariable String templateCode, @RequestParam(required = false) String language) {
+        CardLanguage cardLanguage;
+        try {
+            cardLanguage = CardLanguage.from(language);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported invitation language");
+        }
 
-        byte[] image = previewService.generatePreview(templateCode);
+        byte[] image = cardLanguage == CardLanguage.EN ? previewService.generatePreview(templateCode)
+                : previewService.generatePreview(templateCode, cardLanguage);
 
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)

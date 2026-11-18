@@ -99,16 +99,16 @@ public class SecurityConfiguration {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, exception) -> {
                             log.warn("event=authentication_required method={}", request.getMethod());
-                            SecurityResponses.write(response, 401, "Authentication required");
+                            SecurityResponses.write(request, response, 401, "Authentication required");
                         })
                         .accessDeniedHandler((request, response, exception) -> {
                             log.warn("event=access_denied method={}", request.getMethod());
-                            SecurityResponses.write(response, 403, "Access denied");
+                            SecurityResponses.write(request, response, 403, "Access denied");
                         }))
                 .oauth2ResourceServer(resource -> resource
                         .authenticationEntryPoint((request, response, exception) -> {
                             log.warn("event=invalid_bearer_token");
-                            SecurityResponses.write(response, 401, "Invalid access token");
+                            SecurityResponses.write(request, response, 401, "Invalid access token");
                         })
                         .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(token -> {
                             UserAccount account;

@@ -77,7 +77,7 @@ public class InvitationService {
                         ? null : baseUrl + "/image",
                 !ready || (invitation.getPdfKey()==null&&(invitation.getPdfPath() == null || invitation.getPdfPath().isBlank()))
                         ? null : baseUrl + "/pdf",
-                invitation.getCreatedAt());
+                invitation.getCreatedAt(), invitation.cardLanguage().code());
     }
 
     @Transactional(readOnly = true)

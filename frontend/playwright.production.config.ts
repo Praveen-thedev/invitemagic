@@ -1,3 +1,3 @@
 import {defineConfig,devices} from '@playwright/test';
 export default defineConfig({testDir:'./e2e',testMatch:'production.spec.ts',outputDir:'test-results-production',reporter:'./e2e/safe-reporter.ts',
-  use:{...devices['Desktop Chrome'],baseURL:'http://127.0.0.1:8081',actionTimeout:15000,trace:'off',screenshot:'off',video:'off'}});
+  use:{...devices['Desktop Chrome'],baseURL:process.env.E2E_BACKEND_URL||'http://127.0.0.1:8081',actionTimeout:15000,trace:'off',screenshot:'off',video:'off'}});

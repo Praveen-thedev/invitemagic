@@ -17,7 +17,7 @@ export function useAction(){
   const [pending,setPending]=useState(false),[error,setError]=useState<unknown>(null),[message,setMessage]=useState('');
   const active=useRef(false);
   async function run<T>(work:()=>Promise<T>,success?:(value:T)=>void){if(active.current)return;active.current=true;setPending(true);setError(null);setMessage('');try{const value=await work();success?.(value);return value;}catch(e){setError(e);}finally{active.current=false;setPending(false);}}
-  return {pending,error,message,setMessage,run};
+  return {pending,error,message,setMessage,run,clearError:()=>setError(null)};
 }
 export function Pagination({page,total,onChange}:{page:number;total:number;onChange:(page:number)=>void}){
   const {t}=useLocale();return <nav aria-label={t("ui.pagination")} className="pagination"><button disabled={page===0} onClick={()=>onChange(page-1)}>{t("ui.previous")}</button><span>{t('nav.page',{page:page+1,total:Math.max(1,total)})}</span><button disabled={page+1>=total} onClick={()=>onChange(page+1)}>{t("ui.next")}</button></nav>;}

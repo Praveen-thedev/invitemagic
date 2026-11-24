@@ -81,7 +81,7 @@ final class ShapedCardText {
     }
 
     private static Font loadFont() {
-        try (var input = new ClassPathResource("fonts/-Regular.ttf").getInputStream()) {
+        try (var input = new ClassPathResource("fonts/NotoSansDevanagari-Regular.ttf").getInputStream()) {
             return Font.createFont(Font.TRUETYPE_FONT, input);
         } catch (IOException | FontFormatException e) {
             throw new IllegalStateException("Cannot load the invitation font", e);

@@ -26,7 +26,7 @@ final class ShapedCardText {
 
     private ShapedCardText() {}
 
-    static String outliclearne(String text, double center, double baseline, float size, String fill, int maxLines) {
+    static String outline(String text, double center, double baseline, float size, String fill, int maxLines) {
         if (text == null || text.isBlank()) return "";
         String content = text.replaceAll("[\\r\\n\\t]+", " ");
         Font font = NOTO.deriveFont(size);

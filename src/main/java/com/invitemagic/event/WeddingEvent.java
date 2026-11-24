@@ -38,6 +38,9 @@ public class WeddingEvent {
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "ceremony_schedule_version", nullable = false, insertable = false, updatable = false)
+    private long ceremonyScheduleVersion;
+
     protected WeddingEvent() {}
 
     public WeddingEvent(
@@ -55,6 +58,7 @@ public class WeddingEvent {
         this.city = city;
     }
 
+    public long getCeremonyScheduleVersion() { return ceremonyScheduleVersion; }
     public Long getId() { return id; }
     public Customer getCustomer() { return customer; }
     public String getBrideName() { return brideName; }

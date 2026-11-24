@@ -1,6 +1,8 @@
 package com.invitemagic.messaging;
 
-import java.text.Normalizer;
+import com.invitemagic.validation.PlainText;
+import static com.invitemagic.validation.PlainText.normalize;
+import static com.invitemagic.validation.PlainText.trim;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -9,7 +11,6 @@ final class MessageText {
     static final int HASHTAG_LIMIT = 80;
     private static final String TAG_CHARACTERS = "[\\p{L}\\p{M}\\p{Nd}_]";
     private static final Pattern TAG = Pattern.compile(TAG_CHARACTERS + "+");
-    private static final Pattern EDGE_SPACE = Pattern.compile("(?U)^\\s+|\\s+$");
 
     private MessageText() {}
 
@@ -23,7 +24,7 @@ final class MessageText {
 
     private static String text(String value, int limit, boolean required, String error) {
         String normalized = value == null ? "" : normalize(value.replace("\r\n", "\n").replace('\r', '\n'));
-        if (normalized.codePoints().anyMatch(MessageText::invalidCodePoint)) {
+        if (PlainText.hasUnsupportedControl(normalized)) {
             throw invalid("Message text contains unsupported control characters");
         }
         normalized = trim(normalized);
@@ -31,14 +32,6 @@ final class MessageText {
             throw invalid(error);
         }
         return normalized;
-    }
-
-    private static boolean invalidCodePoint(int point) {
-        int type = Character.getType(point);
-        if (type == Character.SURROGATE || (Character.isISOControl(point) && point != '\n')) return true;
-        // Joiners and emoji tag sequences are needed for valid Hindi and emoji text.
-        return type == Character.FORMAT && point != 0x200C && point != 0x200D
-                && !(point >= 0xE0020 && point <= 0xE007F);
     }
 
     static String hashtag(String value) {
@@ -52,14 +45,6 @@ final class MessageText {
     static boolean validTag(String tag) {
         return tag.codePointCount(0, tag.length()) <= HASHTAG_LIMIT
                 && TAG.matcher(tag).matches() && tag.codePoints().anyMatch(Character::isLetterOrDigit);
-    }
-
-    static String normalize(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFC);
-    }
-
-    private static String trim(String value) {
-        return EDGE_SPACE.matcher(value).replaceAll("");
     }
 
     static String shareText(String caption, String hashtag) {

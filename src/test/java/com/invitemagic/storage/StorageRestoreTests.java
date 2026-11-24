@@ -64,6 +64,7 @@ class StorageRestoreTests {
             em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from GenerationOperation g where g.customerId=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from Invitation i where i.event.customer.id=:id").setParameter("id",id).executeUpdate();
+            em.createQuery("delete from WeddingCeremony c where c.wedding.id in (select w.id from WeddingEvent w where w.customer.id=:id)").setParameter("id",id).executeUpdate();
             em.createQuery("delete from WeddingEvent e where e.customer.id=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from UserAccount u where u.customer.id=:id").setParameter("id",id).executeUpdate();em.remove(em.getReference(Customer.class,id));
         }});
@@ -82,6 +83,11 @@ class StorageRestoreTests {
         var expired=shares.create(generated.invitationId(),null);
         tx.executeWithoutResult(s->em.createQuery("update InvitationShareLink s set s.expiresAt=:past where s.id=:id").setParameter("past",Instant.now().minusSeconds(60)).setParameter("id",expired.id()).executeUpdate());
         var source=MockMvcBuilders.webAppContextSetup(sourceContext).apply(springSecurity()).build();
+        String schedule = "/api/v1/invitations/" + generated.invitationId() + "/ceremonies";
+        source.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(schedule)
+                .header("Authorization", "Bearer " + owner.token()).contentType("application/json")
+                .content("{\"scheduleVersion\":0,\"ceremonyType\":\"HALDI\",\"title\":\"Restore fixture\",\"ceremonyDate\":\"2099-02-13\"}"))
+                .andExpect(status().isCreated());
         byte[] expectedPng=download(source,generated.invitationId(),"image",owner.token());
         byte[] expectedPdf=download(source,generated.invitationId(),"pdf",owner.token());
         String restoreUrl=copyDisposableDatabase();
@@ -105,6 +111,9 @@ class StorageRestoreTests {
                 "--app.assets.require-absolute-root=true","--app.assets.require-existing-root=true",
                 "--app.assets.cleanup-enabled=false","--app.assets.migration-enabled=false")){
             var restoredMvc=MockMvcBuilders.webAppContextSetup((WebApplicationContext)restoredContext).apply(springSecurity()).build();
+            restoredMvc.perform(get(schedule).header("Authorization", "Bearer " + owner.token()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.scheduleVersion").value(1))
+                    .andExpect(jsonPath("$.ceremonies[0].title").value("Restore fixture"));
             assertArrayEquals(expectedPng,download(restoredMvc,generated.invitationId(),"image",owner.token()));
             assertArrayEquals(expectedPdf,download(restoredMvc,generated.invitationId(),"pdf",owner.token()));
             assertArrayEquals(TestAssets.oldPng(),download(restoredMvc,legacy,"image",owner.token()));
@@ -128,7 +137,7 @@ class StorageRestoreTests {
         return mvc.perform(get("/api/v1/invitations/"+id+"/"+kind).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
     }
     private String copyDisposableDatabase()throws Exception{
-        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages"));
+        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages","wedding_ceremonies"));
         try(Connection source=database.getConnection()){
             String schema=source.getCatalog();
             DisposableMysql.verify(source);

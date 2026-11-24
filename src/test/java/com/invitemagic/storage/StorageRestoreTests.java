@@ -128,7 +128,7 @@ class StorageRestoreTests {
         return mvc.perform(get("/api/v1/invitations/"+id+"/"+kind).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
     }
     private String copyDisposableDatabase()throws Exception{
-        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit"));
+        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages"));
         try(Connection source=database.getConnection()){
             String schema=source.getCatalog();
             DisposableMysql.verify(source);

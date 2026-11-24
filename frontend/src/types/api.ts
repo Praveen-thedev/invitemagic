@@ -18,3 +18,34 @@ export interface Rsvp {id:number;guestName:string;response:ResponseStatus;attend
 export interface PublicInvitation {brideName:string;groomName:string;weddingDate:string;venue:string;city:string|null;imageUrl:string|null;pdfUrl:string|null}
 export interface PublicGuest {salutation:string;invitedSeats:number;invitation:PublicInvitation}
 export interface RsvpSettings {enabled:boolean;deadline:string|null;maxPartySize:number}
+
+export type MessageLanguage = 'en' | 'hi' | 'hi-Latn';
+export type MessageTone = 'ROMANTIC' | 'ROYAL' | 'TRADITIONAL' | 'SIMPLE';
+export interface MessagePreviewRequest {
+  language: MessageLanguage;
+  tone: MessageTone;
+  includeEmojis: boolean;
+  story?: string;
+  hashtag?: string | null;
+}
+export interface MessagePreview {
+  language: MessageLanguage;
+  tone: MessageTone;
+  caption: string;
+  hashtag: string | null;
+  hashtagSuggestions: string[];
+}
+export interface MessageSaveRequest {
+  tone: MessageTone;
+  caption: string;
+  hashtag: string | null;
+  version?: number;
+}
+export interface SavedMessage extends Omit<MessageSaveRequest,'version'> {
+  id: number;
+  language: MessageLanguage;
+  shareText: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+}

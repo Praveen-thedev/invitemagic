@@ -32,6 +32,19 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   const denied=await request.get(`/api/v1/invitations/${invitationId}`,{headers:{Authorization:`Bearer ${authB.accessToken}`}});expect(denied.status()).toBe(404);
   const imageDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Download PNG',exact:true}).click();expect((await imageDownload).suggestedFilename()).toMatch(/\.png$/);
   const pdfDownload=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();expect((await pdfDownload).suggestedFilename()).toMatch(/\.pdf$/);
+
+  await page.getByLabel('Message language',{exact:true}).selectOption('hi-Latn');
+  await page.getByRole('button',{name:'Generate caption preview'}).click();
+  await expect(page.getByLabel('Caption',{exact:true})).toHaveValue(/Arjun aur Riya/);
+  const message='सादर आमंत्रण 💌\nSee you there!';
+  await page.getByLabel('Caption',{exact:true}).fill(message);
+  await page.getByLabel('Wedding hashtag (optional)',{exact:true}).fill('शुभविवाह');
+  await page.getByRole('button',{name:'Save message'}).click();
+  await expect(page.getByText('Message saved.',{exact:true})).toBeVisible();
+  const shareText=message+'\n\n#शुभविवाह';
+  const whatsapp=new URL((await page.getByRole('link',{name:'Open text in WhatsApp'}).getAttribute('href'))!);
+  expect(whatsapp.origin).toBe('https://wa.me');
+  expect(whatsapp.searchParams.get('text')).toBe(shareText);
   await page.getByRole('link',{name:'Edit design'}).click();await page.getByLabel('Venue',{exact:true}).fill('Updated Palace');await page.getByRole('button',{name:'Save & regenerate'}).click();await expect(page).toHaveURL(new RegExp(`/invitations/${invitationId}$`));
   await page.getByRole('link',{name:'Guest list',exact:true}).click();await page.getByLabel('Guest name',{exact:true}).fill('Test Guest');await page.getByLabel('Invited seats',{exact:true}).fill('2');await page.getByRole('button',{name:'Add guest',exact:true}).click();
   const guestRow=page.getByRole('row').filter({hasText:'Test Guest'});await expect(guestRow).toBeVisible();

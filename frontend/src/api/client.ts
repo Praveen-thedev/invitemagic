@@ -1,5 +1,5 @@
 import {appLanguage,translate} from '../i18n/locale';
-import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus} from '../types/api';
+import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
 export const session = {set(token:string|null){accessToken=token;},onExpired(handler:(()=>void)|null){expiryHandler=handler;}};
@@ -50,6 +50,10 @@ export const api={
   invitation:(id:string)=>request<Invitation>(inv(id),{auth:true}),
   create:(body:Wedding,key:string)=>request<CreatedInvitation>('/api/v1/invitations',{auth:true,method:'POST',headers:{'Idempotency-Key':key},body}),
   edit:(id:string,body:Partial<Wedding>)=>request<Invitation>(inv(id),{auth:true,method:'PATCH',body}),
+  previewInvitationMessage:(id:string,body:MessagePreviewRequest)=>request<MessagePreview>(`${inv(id)}/messages/preview`,{auth:true,method:'POST',body}),
+  suggestInvitationHashtags:(id:string,language:MessageLanguage)=>request<{hashtagSuggestions:string[]}>(`${inv(id)}/hashtags/suggestions`,{auth:true,method:'POST',body:{language}}),
+  invitationMessage:(id:string,language:MessageLanguage)=>request<SavedMessage>(`${inv(id)}/messages/${encodeURIComponent(language)}`,{auth:true}),
+  saveInvitationMessage:(id:string,language:MessageLanguage,body:MessageSaveRequest)=>request<SavedMessage>(`${inv(id)}/messages/${encodeURIComponent(language)}`,{auth:true,method:'PUT',body}),
   shares:(id:string)=>request<ShareMetadata[]>(`${inv(id)}/share-links`,{auth:true}),
   issue:(id:string,expiresAt?:string)=>request<Share>(`${inv(id)}/share-links`,{auth:true,method:'POST',body:expiresAt?{expiresAt}:{}}),
   revoke:(id:string,link:number)=>request<void>(`${inv(id)}/share-links/${link}`,{auth:true,method:'DELETE'}),

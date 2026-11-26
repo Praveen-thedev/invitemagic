@@ -1,5 +1,6 @@
 package com.invitemagic.messaging;
 
+import com.invitemagic.validation.PlainText;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -31,7 +32,7 @@ final class HashtagGenerator {
         var seen = new LinkedHashSet<String>();
         return List.of(first + join + second, first + second + suffix, first + second,
                 second + first, initials + suffix, initials).stream()
-                .map(MessageText::normalize)
+                .map(PlainText::normalize)
                 .filter(MessageText::validTag)
                 .filter(candidate -> seen.add(candidate.toLowerCase(Locale.ROOT)))
                 .map(candidate -> "#" + candidate)
@@ -40,7 +41,7 @@ final class HashtagGenerator {
 
     private static String clean(String name) {
         if (name == null) return "";
-        String letters = UNSAFE.matcher(MessageText.normalize(name)).replaceAll("");
+        String letters = UNSAFE.matcher(PlainText.normalize(name)).replaceAll("");
         return LEADING_MARKS.matcher(letters).replaceFirst("");
     }
 

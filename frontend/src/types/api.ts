@@ -49,3 +49,35 @@ export interface SavedMessage extends Omit<MessageSaveRequest,'version'> {
   updatedAt: string;
   version: number;
 }
+
+export type CeremonyType = 'ENGAGEMENT' | 'MEHENDI' | 'HALDI' | 'TILAK' | 'SANGEET' | 'WEDDING' | 'RECEPTION' | 'CUSTOM';
+export interface CeremonyFields {
+  ceremonyType: CeremonyType;
+  title: string;
+  ceremonyDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  venueName: string | null;
+  venueAddress: string | null;
+  city: string | null;
+  mapUrl: string | null;
+  dressCode: string | null;
+  description: string | null;
+  themeCode: string | null;
+}
+export interface Ceremony extends CeremonyFields {
+  id: number;
+  displayOrder: number;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface CeremonySchedule {
+  scheduleVersion: number;
+  primary: {date: string; venue: string; city: string | null};
+  ceremonies: Ceremony[];
+}
+export interface CeremonyWrite extends CeremonyFields {
+  scheduleVersion: number;
+  version?: number;
+}

@@ -4,6 +4,7 @@ test('Spring Boot serves the built SPA and preserves API authorization',async({p
   await page.goto('/templates/ROYAL_GOLD');await expect(page.getByRole('heading',{name:/Royal Gold/})).toBeVisible();
   await page.goto('/dashboard');await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
   expect((await request.get('/api/v1/invitations')).status()).toBe(401);
+  expect((await request.get('/api/v1/invitations/1/ceremonies')).status()).toBe(401);
   expect((await request.get('/app.js')).status()).toBe(200);
   expect((await request.get('/app.css')).status()).toBe(200);
   await page.goto('/#catalog');await expect(page).toHaveURL(/\/templates$/);
@@ -12,4 +13,18 @@ test('Spring Boot serves the built SPA and preserves API authorization',async({p
   await expect(page.locator('html')).toHaveAttribute('lang','hi');
   await expect(page.getByRole('heading',{name:'एक यादगार पहली झलक'})).toBeVisible();
 
+});
+
+test('Spring Boot serves the ceremony editor from the packaged bundle',async({page})=>{
+  const {E2E_SHARED_FIRST,CEREMONY_TEST_LOGIN,CEREMONY_TEST_PASSWORD}=process.env;
+  test.skip(!E2E_SHARED_FIRST || !CEREMONY_TEST_LOGIN || !CEREMONY_TEST_PASSWORD,
+    'Requires an owned invitation in the disposable backend fixture');
+  await page.goto(`/invitations/${E2E_SHARED_FIRST}`);
+  await page.getByLabel('Email address').fill(CEREMONY_TEST_LOGIN!);
+  await page.getByLabel('Password',{exact:true}).fill(CEREMONY_TEST_PASSWORD!);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  const schedule=page.getByRole('region',{name:'Ceremony schedule'});
+  await expect(schedule.getByRole('article',{name:'हल्दी 💌'})).toBeVisible();
+  await schedule.getByRole('button',{name:'Add ceremony',exact:true}).click();
+  await expect(schedule.getByLabel('Ceremony title')).toBeEditable();
 });

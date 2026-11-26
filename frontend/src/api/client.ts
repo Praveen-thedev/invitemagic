@@ -1,5 +1,5 @@
 import {appLanguage,translate} from '../i18n/locale';
-import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage} from '../types/api';
+import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
 export const session = {set(token:string|null){accessToken=token;},onExpired(handler:(()=>void)|null){expiryHandler=handler;}};
@@ -54,6 +54,11 @@ export const api={
   suggestInvitationHashtags:(id:string,language:MessageLanguage)=>request<{hashtagSuggestions:string[]}>(`${inv(id)}/hashtags/suggestions`,{auth:true,method:'POST',body:{language}}),
   invitationMessage:(id:string,language:MessageLanguage)=>request<SavedMessage>(`${inv(id)}/messages/${encodeURIComponent(language)}`,{auth:true}),
   saveInvitationMessage:(id:string,language:MessageLanguage,body:MessageSaveRequest)=>request<SavedMessage>(`${inv(id)}/messages/${encodeURIComponent(language)}`,{auth:true,method:'PUT',body}),
+  ceremonySchedule:(id:string)=>request<CeremonySchedule>(`${inv(id)}/ceremonies`,{auth:true}),
+  addCeremony:(id:string,body:CeremonyWrite)=>request<CeremonySchedule>(`${inv(id)}/ceremonies`,{auth:true,method:'POST',body}),
+  editCeremony:(id:string,ceremony:number,body:CeremonyWrite)=>request<CeremonySchedule>(`${inv(id)}/ceremonies/${ceremony}`,{auth:true,method:'PUT',body}),
+  deleteCeremony:(id:string,ceremony:number,scheduleVersion:number,version:number)=>request<CeremonySchedule>(`${inv(id)}/ceremonies/${ceremony}?${q({scheduleVersion,version})}`,{auth:true,method:'DELETE'}),
+  reorderCeremonies:(id:string,scheduleVersion:number,ceremonyIds:number[])=>request<CeremonySchedule>(`${inv(id)}/ceremonies/order`,{auth:true,method:'PUT',body:{scheduleVersion,ceremonyIds}}),
   shares:(id:string)=>request<ShareMetadata[]>(`${inv(id)}/share-links`,{auth:true}),
   issue:(id:string,expiresAt?:string)=>request<Share>(`${inv(id)}/share-links`,{auth:true,method:'POST',body:expiresAt?{expiresAt}:{}}),
   revoke:(id:string,link:number)=>request<void>(`${inv(id)}/share-links/${link}`,{auth:true,method:'DELETE'}),

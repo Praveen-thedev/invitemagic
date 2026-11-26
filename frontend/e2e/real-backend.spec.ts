@@ -45,7 +45,29 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   const whatsapp=new URL((await page.getByRole('link',{name:'Open text in WhatsApp'}).getAttribute('href'))!);
   expect(whatsapp.origin).toBe('https://wa.me');
   expect(whatsapp.searchParams.get('text')).toBe(shareText);
+  const schedule=page.getByRole('region',{name:'Ceremony schedule'});
+  await expect(schedule.getByText('No ceremonies have been added.')).toBeVisible();
+  await expect(schedule.getByText(/Test Palace/)).toBeVisible();
+  await schedule.getByRole('button',{name:'Add ceremony',exact:true}).click();
+  await schedule.getByLabel('Ceremony type').selectOption('RECEPTION');
+  await schedule.getByLabel('Ceremony title').fill('Evening reception');
+  await schedule.getByLabel('Ceremony date').fill('2099-02-16');
+  await schedule.getByLabel('Start time').fill('18:30');
+  await schedule.getByLabel('End time').fill('21:00');
+  await schedule.getByRole('button',{name:'Save ceremony'}).click();
+  await expect(schedule.getByRole('article',{name:'Evening reception'})).toContainText('18:30');
+  page.once('dialog',dialog=>dialog.accept());
+  await schedule.getByRole('button',{name:'Copy primary details'}).click();
+  await expect(schedule.getByLabel('Ceremony date')).toHaveValue('2099-02-15');
+  await expect(schedule.getByLabel('Venue name')).toHaveValue('Test Palace');
+  await schedule.getByRole('button',{name:'Save ceremony'}).click();
+  const primaryCopy=schedule.getByRole('article',{name:'Wedding',exact:true});
+  await expect(primaryCopy).toBeVisible();
+  await primaryCopy.getByRole('button',{name:'Move up'}).click();
+  await expect(primaryCopy).toContainText('Position 1 of 2');
   await page.getByRole('link',{name:'Edit design'}).click();await page.getByLabel('Venue',{exact:true}).fill('Updated Palace');await page.getByRole('button',{name:'Save & regenerate'}).click();await expect(page).toHaveURL(new RegExp(`/invitations/${invitationId}$`));
+  await expect(primaryCopy).toContainText('Position 1 of 2');
+  await expect(schedule.getByText(/Updated Palace/)).toBeVisible();
   await page.getByRole('link',{name:'Guest list',exact:true}).click();await page.getByLabel('Guest name',{exact:true}).fill('Test Guest');await page.getByLabel('Invited seats',{exact:true}).fill('2');await page.getByRole('button',{name:'Add guest',exact:true}).click();
   const guestRow=page.getByRole('row').filter({hasText:'Test Guest'});await expect(guestRow).toBeVisible();
   await guestRow.getByRole('button',{name:'Edit',exact:true}).click();await page.getByLabel('Household (optional)').fill('Test family');await page.getByRole('button',{name:'Save guest',exact:true}).click();await expect(page.getByText('Guest updated.')).toBeVisible();
@@ -65,7 +87,7 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await page.getByRole('button',{name:'Refresh guest list'}).click();await expect(page.getByRole('row').filter({hasText:'Test Guest'})).toContainText('ATTENDING');
   await guestPage.getByLabel('Will you join us?').selectOption('DECLINED');await guestPage.getByRole('button',{name:'Send response',exact:true}).click();await expect(guestPage.getByText('Thank you. Your response has been recorded.')).toBeVisible();
   await page.getByRole('link',{name:'Invitation',exact:true}).click();const genericIssuance=page.waitForResponse(r=>r.url().endsWith('/share-links')&&r.request().method()==='POST');await page.getByRole('button',{name:'Create share link',exact:true}).click();const generic=await (await genericIssuance).json() as {id:number;token:string};const genericUrl=await page.getByLabel('Shareable invitation link').inputValue();
-  const publicPage=await browser.newPage();await publicPage.goto(genericUrl);await expect(publicPage.getByRole('heading',{name:/Riya/})).toBeVisible();await publicPage.getByLabel('Your name').fill('Anonymous Test Guest');await publicPage.getByRole('button',{name:'Send response',exact:true}).click();await expect(publicPage.getByText('Thank you. Your response has been recorded.')).toBeVisible();await publicPage.getByRole('button',{name:'Response saved',exact:true}).click();
+  const publicPage=await browser.newPage();await publicPage.goto(genericUrl);await expect(publicPage.getByRole('heading',{name:/Riya/})).toBeVisible();await expect(publicPage.getByRole('region',{name:'Ceremony schedule'})).toHaveCount(0);await expect(publicPage.getByText('Evening reception')).toHaveCount(0);await publicPage.getByLabel('Your name').fill('Anonymous Test Guest');await publicPage.getByRole('button',{name:'Send response',exact:true}).click();await expect(publicPage.getByText('Thank you. Your response has been recorded.')).toBeVisible();await publicPage.getByRole('button',{name:'Response saved',exact:true}).click();
   expect(await (await request.get(`/api/v1/invitations/${invitationId}/rsvps/summary`,{headers:privateHeaders})).json()).toMatchObject({totalResponses:2});
   page.once('dialog',dialog=>dialog.accept());await page.getByRole('listitem').filter({hasText:`Link #${generic.id}`}).getByRole('button',{name:'Revoke',exact:true}).click();await expect(page.getByRole('listitem').filter({hasText:`Link #${generic.id}`})).toContainText('Revoked');
   await publicPage.reload();await expect(publicPage.getByRole('heading',{name:'This invitation is unavailable'})).toBeVisible();
@@ -126,6 +148,14 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
   await page.getByRole('link',{name:'निमंत्रण बनाएँ',exact:true}).click();
   await expect(page.getByRole('heading',{name:'निमंत्रण बनाएँ'})).toBeVisible();
   const english=await generate('hi','en');
+  const schedule=page.getByRole('region',{name:'समारोहों का कार्यक्रम'});
+  await schedule.getByRole('button',{name:'समारोह जोड़ें',exact:true}).click();
+  await schedule.getByLabel('समारोह का प्रकार').selectOption('HALDI');
+  await schedule.getByLabel('समारोह का शीर्षक').fill('परिवार की हल्दी 💌');
+  await schedule.getByLabel('समारोह की तारीख').fill('2099-02-14');
+  await schedule.getByRole('button',{name:'समारोह सहेजें'}).click();
+  await expect(schedule.getByRole('article',{name:'परिवार की हल्दी 💌'})).toBeVisible();
+
   for(const [id,language] of [[hindi,'hi'],[english,'en']]){
     expect((await (await request.get(`/api/v1/invitations/${id}`,{headers})).json()).language).toBe(language);
     for(const asset of ['image','pdf']){
@@ -174,4 +204,30 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
       }
     }
   }
+});
+
+test('two owned invitations display and edit the same wedding schedule',async({page})=>{
+  const {E2E_SHARED_FIRST,E2E_SHARED_SECOND,CEREMONY_TEST_LOGIN,CEREMONY_TEST_PASSWORD}=process.env;
+  test.skip(!E2E_SHARED_FIRST || !E2E_SHARED_SECOND || !CEREMONY_TEST_LOGIN || !CEREMONY_TEST_PASSWORD,
+    'Requires two invitations for the same wedding in the disposable backend fixture');
+  await page.goto(`/invitations/${E2E_SHARED_FIRST}`);
+  await page.getByLabel('Email address').fill(CEREMONY_TEST_LOGIN!);
+  await page.getByLabel('Password',{exact:true}).fill(CEREMONY_TEST_PASSWORD!);
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  const region=page.getByRole('region',{name:'Ceremony schedule'});
+  const reception=region.getByRole('article',{name:'Reception',exact:true});
+  await expect(reception).toContainText('Position 1 of 2');
+  await reception.getByRole('button',{name:'Edit ceremony'}).click();
+  await region.getByLabel('Ceremony title').fill('Shared reception');
+  await region.getByRole('button',{name:'Save ceremony'}).click();
+  await expect(region.getByRole('article',{name:'Shared reception'})).toBeVisible();
+  await page.evaluate(next=>{history.pushState(null,'',next);window.dispatchEvent(new PopStateEvent('popstate'));},
+    `/invitations/${E2E_SHARED_SECOND}`);
+  const sharedReception=region.getByRole('article',{name:'Shared reception'});
+  await expect(sharedReception).toContainText('Position 1 of 2');
+  await sharedReception.getByRole('button',{name:'Move down'}).click();
+  await expect(sharedReception).toContainText('Position 2 of 2');
+  await page.evaluate(next=>{history.pushState(null,'',next);window.dispatchEvent(new PopStateEvent('popstate'));},
+    `/invitations/${E2E_SHARED_FIRST}`);
+  await expect(sharedReception).toContainText('Position 2 of 2');
 });

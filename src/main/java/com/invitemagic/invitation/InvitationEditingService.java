@@ -2,6 +2,7 @@ package com.invitemagic.invitation;
 
 import com.invitemagic.customer.CustomerRepository;
 import com.invitemagic.event.WeddingEvent;
+import com.invitemagic.event.ceremony.CeremonyService;
 import com.invitemagic.event.WeddingEventRepository;
 import com.invitemagic.invitation.dto.InvitationDetailResponse;
 import com.invitemagic.invitation.dto.UpdateInvitationRequest;
@@ -48,6 +49,7 @@ public class InvitationEditingService {
     private final AssetPublication assetPublication;
     private final AssetCatalog assetCatalog;
     private final GenerationFiles generationFiles;
+    private final CeremonyService ceremonies;
 
     public InvitationEditingService(InvitationRepository invitations, WeddingEventRepository events,
             CustomerRepository customers, TemplateService templates,
@@ -55,7 +57,7 @@ public class InvitationEditingService {
             PlatformTransactionManager transactionManager,
             CurrentCustomer currentCustomer,
             @Value("${app.assets.root:${app.storage.location}}") String storageLocation,
-            AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles) {
+            AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles,CeremonyService ceremonies) {
         this.invitations = invitations;
         this.events = events;
         this.customers = customers;
@@ -66,6 +68,7 @@ public class InvitationEditingService {
         this.currentCustomer = currentCustomer;
         this.storage = Path.of(storageLocation).toAbsolutePath().normalize();
         this.assetPublication=assetPublication;this.assetCatalog=assetCatalog;this.generationFiles=generationFiles;
+        this.ceremonies=ceremonies;
     }
 
     // Expensive rendering must not inherit a caller's open database transaction.
@@ -114,6 +117,8 @@ public class InvitationEditingService {
             return write.execute(tx -> {
                 Invitation current = invitations.findOwnedForUpdate(id, customerId)
                         .orElseThrow(() -> currentCustomer.notFound(id));
+                WeddingEvent source = events.lockForUpdate(current.getEvent().getId())
+                        .orElseThrow(() -> currentCustomer.notFound(id));
                 if (!prepared.snapshot().equals(Snapshot.of(current))) {
                     throw error(HttpStatus.CONFLICT, "Invitation changed during rendering; reload and retry");
                 }
@@ -140,7 +145,9 @@ public class InvitationEditingService {
                         customers.getReferenceById(prepared.snapshot().customerId()),
                         event.getBrideName(), event.getGroomName(), event.getWeddingDate(),
                         event.getVenue(), event.getCity());
-                current.setEvent(events.save(ownedEvent));
+                events.save(ownedEvent);
+                ceremonies.copyForInvitationEdit(source, ownedEvent);
+                current.setEvent(ownedEvent);
                 current.setTemplate(template);
                 assetCatalog.publish(current,stored);
                 current.setStatus("GENERATED");

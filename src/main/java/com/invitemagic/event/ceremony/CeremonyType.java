@@ -1,5 +1,5 @@
 package com.invitemagic.event.ceremony;
 
-enum CeremonyType {
+public enum CeremonyType {
     ENGAGEMENT, MEHENDI, HALDI, TILAK, SANGEET, WEDDING, RECEPTION, CUSTOM
 }

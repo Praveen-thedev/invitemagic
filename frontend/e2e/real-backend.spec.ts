@@ -65,6 +65,22 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await expect(primaryCopy).toBeVisible();
   await primaryCopy.getByRole('button',{name:'Move up'}).click();
   await expect(primaryCopy).toContainText('Position 1 of 2');
+  const cinema=page.getByRole('region',{name:'Cinematic preview'});
+  await expect(cinema.getByLabel('Cinematic template')).toHaveValue('ROYAL_PALACE_01/1');
+  await cinema.getByLabel('Closing message (optional)').fill('See you at the palace');
+  await cinema.getByRole('button',{name:'Generate storyboard'}).click();
+  const opening=cinema.getByRole('img',{name:'Scene preview for You are invited'});
+  await expect(opening).toBeVisible({timeout:15000});
+  await expect.poll(()=>opening.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(576);
+  await expect(cinema.getByRole('button',{name:'Preview Wedding',exact:true})).toBeVisible();
+  expect((await request.put(`/api/v1/invitations/${invitationId}/messages/en`,{
+    headers:privateHeaders,data:{tone:'SIMPLE',caption:'A revised greeting',hashtag:'#AtThePalace'},
+  })).status()).toBe(200);
+  await cinema.getByRole('button',{name:'Next scenes'}).click();
+  await expect(cinema.getByRole('alert')).toContainText('Your options are still here.');
+  await cinema.getByRole('button',{name:'Reload storyboard'}).click();
+  await expect(opening).toBeVisible({timeout:15000});
+  await expect(cinema.getByLabel('Closing message (optional)')).toHaveValue('See you at the palace');
   await page.getByRole('link',{name:'Edit design'}).click();await page.getByLabel('Venue',{exact:true}).fill('Updated Palace');await page.getByRole('button',{name:'Save & regenerate'}).click();await expect(page).toHaveURL(new RegExp(`/invitations/${invitationId}$`));
   await expect(primaryCopy).toContainText('Position 1 of 2');
   await expect(schedule.getByText(/Updated Palace/)).toBeVisible();
@@ -156,6 +172,16 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
   await schedule.getByRole('button',{name:'समारोह सहेजें'}).click();
   await expect(schedule.getByRole('article',{name:'परिवार की हल्दी 💌'})).toBeVisible();
 
+  const cinema=page.getByRole('region',{name:'सिनेमाई पूर्वावलोकन'});
+  await cinema.getByLabel('दृश्यों की भाषा').selectOption('hi');
+  await cinema.getByRole('button',{name:'स्टोरीबोर्ड बनाएँ'}).click();
+  const hindiScene=cinema.getByRole('img',{name:'सादर आमंत्रण का दृश्य पूर्वावलोकन'});
+  await expect(hindiScene).toBeVisible({timeout:15000});
+  await expect.poll(()=>hindiScene.evaluate((img:HTMLImageElement)=>img.naturalHeight)).toBe(1024);
+  await expect(cinema.getByRole('button',{name:'परिवार की हल्दी 💌 का पूर्वावलोकन'})).toBeVisible();
+  await page.setViewportSize({width:360,height:850});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.setViewportSize({width:1280,height:850});
   for(const [id,language] of [[hindi,'hi'],[english,'en']]){
     expect((await (await request.get(`/api/v1/invitations/${id}`,{headers})).json()).language).toBe(language);
     for(const asset of ['image','pdf']){
@@ -186,8 +212,6 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
     [`/invitations/${hindi}/edit`,'Refine your invitation','निमंत्रण में बदलाव करें'],
     [`/invitations/${hindi}/guests`,'Your guest list','आपके मेहमानों की सूची'],
     [`/invitations/${hindi}/rsvps`,'Responses & attendance','जवाब और उपस्थिति'],
-    [`/i/${token}`,'Kindly reply','कृपया जवाब दें'],
-    [`/g/${guestToken}`,'Kindly reply','कृपया जवाब दें'],
     ['/login','Welcome back','फिर से स्वागत है'],['/register','Begin your story','अपनी कहानी शुरू करें'],
     ['/unavailable','This page isn’t available','यह पृष्ठ उपलब्ध नहीं है'],
   ];
@@ -203,6 +227,25 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
         if(path==='/invitations/new') await page.screenshot({path:`test-results/create-${language}-${width}.png`,fullPage:true});
       }
     }
+  }
+  // Keep each public page mounted while switching languages. This exercises both locales
+  // using one real metadata request per link within the shared loopback rate window.
+  for (const [path,endpoint] of [
+    [`/i/${token}`,`/api/v1/public/invitations/${token}`],
+    [`/g/${guestToken}`,`/api/v1/public/guests/${guestToken}/invitation`],
+  ]) {
+    const response=page.waitForResponse(value=>new URL(value.url()).pathname===endpoint);
+    await page.evaluate(next=>{history.pushState(null,'',next);window.dispatchEvent(new PopStateEvent('popstate'));},path);
+    expect((await response).status()).toBe(200);
+    await expect(page.getByRole('heading',{name:'Kindly reply'})).toBeVisible();
+    await page.getByLabel('App language',{exact:true}).selectOption('hi');
+    await expect(page.getByRole('heading',{name:'कृपया जवाब दें'})).toBeVisible();
+    for (const width of [1280,360]) {
+      await page.setViewportSize({width,height:850});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+    }
+    await page.getByLabel('ऐप की भाषा',{exact:true}).selectOption('en');
+    await expect(page.getByRole('heading',{name:'Kindly reply'})).toBeVisible();
   }
 });
 

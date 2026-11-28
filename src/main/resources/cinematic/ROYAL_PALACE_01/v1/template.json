@@ -1,0 +1,337 @@
+{
+  "templateCode": "ROYAL_PALACE_01",
+  "templateVersion": 1,
+  "schemaVersion": 1,
+  "displayNames": {
+    "en": "Royal Palace",
+    "hi": "शाही महल"
+  },
+  "canvas": {
+    "width": 576,
+    "height": 1024
+  },
+  "scenes": [
+    {
+      "key": "opening",
+      "kind": "OPENING",
+      "durationMs": 4000,
+      "layoutAssetId": "opening",
+      "textSlots": [
+        {
+          "slot": "MONOGRAM",
+          "y": 537,
+          "width": 270,
+          "height": 250,
+          "fontSize": 108,
+          "minFontSize": 58,
+          "lines": 1,
+          "fill": "#f8dca9"
+        },
+        {
+          "slot": "KICKER",
+          "y": 850,
+          "width": 720,
+          "height": 70,
+          "fontSize": 39,
+          "minFontSize": 30,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "TITLE",
+          "y": 935,
+          "width": 735,
+          "height": 164,
+          "fontSize": 85,
+          "minFontSize": 50,
+          "lines": 2,
+          "fill": "#fff0d7"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 550
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "couple",
+      "kind": "COUPLE_REVEAL",
+      "durationMs": 6000,
+      "layoutAssetId": "couple",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 653,
+          "width": 720,
+          "height": 70,
+          "fontSize": 39,
+          "minFontSize": 30,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "BRIDE",
+          "y": 729,
+          "width": 735,
+          "height": 217,
+          "fontSize": 106,
+          "minFontSize": 42,
+          "lines": 3,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "CONNECTOR",
+          "y": 959,
+          "width": 580,
+          "height": 71,
+          "fontSize": 54,
+          "minFontSize": 40,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "GROOM",
+          "y": 1043,
+          "width": 735,
+          "height": 217,
+          "fontSize": 106,
+          "minFontSize": 42,
+          "lines": 3,
+          "fill": "#fff0d7"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 550
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "ceremony",
+      "kind": "CEREMONY",
+      "durationMs": 5000,
+      "layoutAssetId": "ceremony",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 586,
+          "width": 720,
+          "height": 70,
+          "fontSize": 39,
+          "minFontSize": 30,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "TITLE",
+          "y": 662,
+          "width": 735,
+          "height": 235,
+          "fontSize": 82,
+          "minFontSize": 42,
+          "lines": 3,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "DATE",
+          "y": 913,
+          "width": 735,
+          "height": 76,
+          "fontSize": 48,
+          "minFontSize": 34,
+          "lines": 1,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "TIME",
+          "y": 997,
+          "width": 735,
+          "height": 66,
+          "fontSize": 44,
+          "minFontSize": 34,
+          "lines": 1,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "VENUE",
+          "y": 1083,
+          "width": 735,
+          "height": 170,
+          "fontSize": 51,
+          "minFontSize": 32,
+          "lines": 3,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "CITY",
+          "y": 1260,
+          "width": 730,
+          "height": 82,
+          "fontSize": 40,
+          "minFontSize": 30,
+          "lines": 2,
+          "fill": "#f1cd93"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 400
+      },
+      "motion": "SLOW_PAN"
+    },
+    {
+      "key": "primary-wedding",
+      "kind": "PRIMARY_WEDDING",
+      "durationMs": 6000,
+      "layoutAssetId": "primary-wedding",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 586,
+          "width": 720,
+          "height": 70,
+          "fontSize": 39,
+          "minFontSize": 30,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "TITLE",
+          "y": 662,
+          "width": 735,
+          "height": 235,
+          "fontSize": 82,
+          "minFontSize": 42,
+          "lines": 3,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "DATE",
+          "y": 913,
+          "width": 735,
+          "height": 76,
+          "fontSize": 48,
+          "minFontSize": 34,
+          "lines": 1,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "TIME",
+          "y": 997,
+          "width": 735,
+          "height": 66,
+          "fontSize": 44,
+          "minFontSize": 34,
+          "lines": 1,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "VENUE",
+          "y": 1083,
+          "width": 735,
+          "height": 170,
+          "fontSize": 51,
+          "minFontSize": 32,
+          "lines": 3,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "CITY",
+          "y": 1260,
+          "width": 730,
+          "height": 82,
+          "fontSize": 40,
+          "minFontSize": 30,
+          "lines": 2,
+          "fill": "#f1cd93"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 550
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "closing",
+      "kind": "CLOSING",
+      "durationMs": 4000,
+      "layoutAssetId": "closing",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 652,
+          "width": 720,
+          "height": 70,
+          "fontSize": 39,
+          "minFontSize": 30,
+          "lines": 1,
+          "fill": "#f1cd93"
+        },
+        {
+          "slot": "CLOSING",
+          "y": 745,
+          "width": 735,
+          "height": 295,
+          "fontSize": 76,
+          "minFontSize": 38,
+          "lines": 4,
+          "fill": "#fff0d7"
+        },
+        {
+          "slot": "HASHTAG",
+          "y": 1060,
+          "width": 735,
+          "height": 112,
+          "fontSize": 52,
+          "minFontSize": 30,
+          "lines": 3,
+          "fill": "#f1cd93"
+        }
+      ],
+      "transitionOut": {
+        "type": "CUT",
+        "durationMs": 0
+      },
+      "motion": "NONE"
+    }
+  ],
+  "assets": {
+    "opening": {
+      "path": "scenes/opening.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "couple": {
+      "path": "scenes/couple.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "ceremony": {
+      "path": "scenes/ceremony.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "ceremony-wedding": {
+      "path": "scenes/ceremony-wedding.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "ceremony-evening": {
+      "path": "scenes/ceremony-evening.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "primary-wedding": {
+      "path": "scenes/primary-wedding.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "closing": {
+      "path": "scenes/closing.svg",
+      "mediaType": "image/svg+xml"
+    }
+  },
+  "ceremonyLayouts": {
+    "CUSTOM": "ceremony",
+    "HALDI": "ceremony-wedding",
+    "WEDDING": "ceremony-wedding",
+    "SANGEET": "ceremony-evening",
+    "RECEPTION": "ceremony-evening"
+  }
+}

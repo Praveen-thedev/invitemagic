@@ -61,7 +61,9 @@ final class ShapedCardText {
         return svg.append("</g>").toString();
     }
 
-    private static String path(Shape shape) {
+    static Font bundledFont() { return NOTO; }
+
+    static String path(Shape shape) {
         var result = new StringBuilder();
         var iterator = shape.getPathIterator(null);
         double[] points = new double[6];

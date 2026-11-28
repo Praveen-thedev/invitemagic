@@ -8,3 +8,18 @@
 
 .language-switch select{min-height:2.2rem;max-width:100%;padding:.25rem .5rem;border:1px solid var(--line);border-radius:4px;background:#fffdf7;color:var(--ink)}
 :lang(hi) h1,:lang(hi) h2,:lang(hi) h3,:lang(hi) .eyebrow,:lang(hi) .wedding-date{font-family:system-ui,"Nirmala UI","Noto Sans Devanagari",sans-serif;letter-spacing:normal;line-height:1.35;overflow-wrap:anywhere}
+
+.cinematic-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:2rem}
+.cinematic-panel form>.button,.cinematic-panel fieldset>.button{margin-top:.5rem}
+.cinematic-ceremonies{margin:0 0 1rem;padding:.6rem .8rem;border:1px solid var(--line);border-radius:5px;max-height:14rem;overflow:auto}
+.cinematic-ceremonies legend{padding:0 .3rem;font-weight:600;font-size:.8rem}
+.cinematic-ceremonies label,.cinematic-toggle{display:flex;align-items:baseline;gap:.5rem;overflow-wrap:anywhere}
+.cinematic-ceremonies label{padding:.27rem 0}
+.cinematic-toggle{margin:0 0 1rem}
+.cinematic-main-frame{margin:0 0 1rem;padding:1rem;background:#f2ebdf;border:1px solid var(--line);border-radius:5px}
+.cinematic-main-frame img{display:block;width:min(100%,18rem);height:auto;aspect-ratio:9/16;margin:0 auto;background:#1b2032}
+.cinematic-frames{list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.45rem;margin:0;padding:0}
+.cinematic-frames button{width:100%;height:100%;padding:.35rem;font-size:.75rem;overflow-wrap:anywhere}
+.cinematic-frames button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}
+.cinematic-frames button img{display:block;width:100%;height:auto;aspect-ratio:9/16;margin:0 auto .3rem}
+@media(max-width:700px){.cinematic-layout{grid-template-columns:minmax(0,1fr);gap:1rem}}

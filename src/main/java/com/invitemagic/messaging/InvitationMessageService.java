@@ -13,7 +13,7 @@ import static com.invitemagic.messaging.InvitationMessageDtos.*;
 
 @Service
 @Transactional(readOnly = true)
-class InvitationMessageService {
+public class InvitationMessageService {
     private final CurrentCustomer customers;
     private final InvitationRepository invitations;
     private final InvitationMessageRepository messages;
@@ -50,6 +50,18 @@ class InvitationMessageService {
         var language = MessageLanguage.parse(code);
         return messages.findByInvitationIdAndLanguage(id, language.code()).map(InvitationMessage::response)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation message not found"));
+    }
+
+    public record StoryboardMessage(String hashtag, String caption, long version) {}
+
+    /** Internal input for the private storyboard revision. */
+    public StoryboardMessage storyboardMessage(long id, String code) {
+        owned(id);
+        var language = MessageLanguage.parse(code);
+        return messages.findByInvitationIdAndLanguage(id, language.code())
+                .map(InvitationMessage::response)
+                .map(message -> new StoryboardMessage(message.hashtag(), message.caption(), message.version()))
+                .orElseGet(() -> new StoryboardMessage(null, null, -1));
     }
 
     @Transactional

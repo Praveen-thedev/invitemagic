@@ -1,5 +1,6 @@
 package com.invitemagic.auth;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -9,6 +10,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
@@ -46,6 +48,11 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> concurrentWrite(Exception exception) {
         return problem(HttpStatus.CONFLICT, "Concurrent update; retry with the same submission key");
     }
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    void disconnected(HttpServletResponse response) {
+        // A cancelled binary response cannot carry a Problem Detail.
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> unexpected(Exception exception) {
         if (exception instanceof org.springframework.web.ErrorResponse error) {

@@ -81,3 +81,43 @@ export interface CeremonyWrite extends CeremonyFields {
   scheduleVersion: number;
   version?: number;
 }
+
+export interface CinematicTemplate {
+  templateCode: string;
+  templateVersion: number;
+  displayNames: Record<Language,string>;
+  canvas: {width:number;height:number};
+  locales: Language[];
+  ceremonySelection: boolean;
+  hashtag: boolean;
+  customClosing: boolean;
+}
+export interface StoryboardOptions {
+  templateCode: string;
+  templateVersion: number;
+  locale: Language;
+  ceremonyIds?: number[];
+  includeHashtag: boolean;
+  messageLanguage?: MessageLanguage;
+  hashtagOverride?: string;
+  closingText?: string;
+}
+export interface CinematicScene {
+  sceneKey: string;
+  kind: 'OPENING'|'COUPLE_REVEAL'|'CEREMONY'|'PRIMARY_WEDDING'|'CLOSING';
+  title: string;
+  startMs: number;
+  durationMs: number;
+  transitionOut: {type:'CUT'|'CROSSFADE';durationMs:number};
+  motion: 'NONE'|'SLOW_ZOOM_IN'|'SLOW_PAN';
+}
+export interface Storyboard {
+  templateCode: string;
+  templateVersion: number;
+  locale: Language;
+  snapshotFingerprint: string;
+  canvas: CinematicTemplate['canvas'];
+  totalDurationMs: number;
+  scenes: CinematicScene[];
+  warnings: string[];
+}

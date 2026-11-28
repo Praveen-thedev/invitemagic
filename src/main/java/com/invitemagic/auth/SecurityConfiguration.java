@@ -93,7 +93,8 @@ public class SecurityConfiguration {
                                 "/invitations/*/guests","/invitations/*/rsvps","/i/*","/g/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invitations/*", "/api/v1/public/invitations/*/image", "/api/v1/public/invitations/*/pdf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/templates", "/api/v1/templates/*/preview").permitAll()
-                        .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/me", "/api/v1/me/**")
+                        .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/cinematic/templates",
+                                "/api/v1/me", "/api/v1/me/**")
                         .hasRole("CUSTOMER")
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors

@@ -36,7 +36,7 @@ public class CeremonyService {
         this.entityManager = entityManager;
     }
 
-    Schedule get(long invitationId) {
+    public Schedule get(long invitationId) {
         var wedding = invitations.findByIdAndEventCustomerId(invitationId, customers.customerId())
                 .orElseThrow(() -> customers.notFound(invitationId)).getEvent();
         return snapshot(wedding, rows(wedding));

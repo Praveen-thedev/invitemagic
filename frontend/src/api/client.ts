@@ -1,5 +1,5 @@
 import {appLanguage,translate} from '../i18n/locale';
-import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite} from '../types/api';
+import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite,CinematicTemplate,Storyboard,StoryboardOptions} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
 export const session = {set(token:string|null){accessToken=token;},onExpired(handler:(()=>void)|null){expiryHandler=handler;}};
@@ -59,6 +59,17 @@ export const api={
   editCeremony:(id:string,ceremony:number,body:CeremonyWrite)=>request<CeremonySchedule>(`${inv(id)}/ceremonies/${ceremony}`,{auth:true,method:'PUT',body}),
   deleteCeremony:(id:string,ceremony:number,scheduleVersion:number,version:number)=>request<CeremonySchedule>(`${inv(id)}/ceremonies/${ceremony}?${q({scheduleVersion,version})}`,{auth:true,method:'DELETE'}),
   reorderCeremonies:(id:string,scheduleVersion:number,ceremonyIds:number[])=>request<CeremonySchedule>(`${inv(id)}/ceremonies/order`,{auth:true,method:'PUT',body:{scheduleVersion,ceremonyIds}}),
+  cinematicTemplates:(signal?:AbortSignal)=>request<CinematicTemplate[]>('/api/v1/cinematic/templates',{auth:true,signal}),
+  storyboards:(id:string,options:StoryboardOptions,signal:AbortSignal)=>request<Storyboard>(`${inv(id)}/cinematic/storyboard`,{auth:true,method:'POST',body:options,signal}),
+  cinematicFrame:async(id:string,key:string,options:StoryboardOptions,snapshotFingerprint:string,signal:AbortSignal)=>{
+    const result=await response(`${inv(id)}/cinematic/scenes/${encodeURIComponent(key)}/preview`,{
+      auth:true,method:'POST',body:{options,snapshotFingerprint},signal,
+    });
+    if (result.headers.get('Content-Type')?.split(';')[0]!=='image/png') {
+      throw new ApiError(400,translate('ui.previewUnavailable'));
+    }
+    return result.blob();
+  },
   shares:(id:string)=>request<ShareMetadata[]>(`${inv(id)}/share-links`,{auth:true}),
   issue:(id:string,expiresAt?:string)=>request<Share>(`${inv(id)}/share-links`,{auth:true,method:'POST',body:expiresAt?{expiresAt}:{}}),
   revoke:(id:string,link:number)=>request<void>(`${inv(id)}/share-links/${link}`,{auth:true,method:'DELETE'}),

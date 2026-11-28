@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-final class MessageText {
+public final class MessageText {
     static final int HASHTAG_LIMIT = 80;
     private static final String TAG_CHARACTERS = "[\\p{L}\\p{M}\\p{Nd}_]";
     private static final Pattern TAG = Pattern.compile(TAG_CHARACTERS + "+");
@@ -34,7 +34,7 @@ final class MessageText {
         return normalized;
     }
 
-    static String hashtag(String value) {
+    public static String hashtag(String value) {
         if (value == null) return null;
         String text = trim(normalize(value));
         String tag = text.startsWith("#") ? text.substring(1) : text;

@@ -6,6 +6,10 @@ test('Spring Boot serves the built SPA and preserves API authorization',async({p
   expect((await request.get('/api/v1/invitations')).status()).toBe(401);
   expect((await request.get('/api/v1/cinematic/templates')).status()).toBe(401);
   expect((await request.get('/api/v1/invitations/1/ceremonies')).status()).toBe(401);
+  expect((await request.get('/api/v1/invitations/1/cinematic/videos')).status()).toBe(401);
+  const deepLink=await page.goto('/invitations/1/cinematic');
+  expect(deepLink?.status()).toBe(200);
+  await expect(page).toHaveURL(/\/login$/);
   expect((await request.get('/app.js')).status()).toBe(200);
   expect((await request.get('/app.css')).status()).toBe(200);
   await page.goto('/#catalog');await expect(page).toHaveURL(/\/templates$/);
@@ -29,6 +33,9 @@ test('Spring Boot serves ceremony and cinematic previews from the packaged bundl
   await schedule.getByRole('button',{name:'Add ceremony',exact:true}).click();
   await expect(schedule.getByLabel('Ceremony title')).toBeEditable();
   const cinematic=page.getByRole('region',{name:'Cinematic preview'});
+  await expect(cinematic).toHaveCount(0);
+  await page.getByRole('link',{name:'Cinematic Studio'}).click();
+  await expect(page.getByRole('link',{name:'Cinematic Studio'})).toHaveAttribute('aria-current','page');
   await cinematic.getByLabel('Scene language').selectOption('hi');
   await cinematic.getByRole('button',{name:'Generate storyboard'}).click();
   const frame=cinematic.getByRole('img',{name:'Scene preview for सादर आमंत्रण'});

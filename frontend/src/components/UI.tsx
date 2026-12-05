@@ -21,8 +21,8 @@ export function useAction(){
 }
 export function Pagination({page,total,onChange}:{page:number;total:number;onChange:(page:number)=>void}){
   const {t}=useLocale();return <nav aria-label={t("ui.pagination")} className="pagination"><button disabled={page===0} onClick={()=>onChange(page-1)}>{t("ui.previous")}</button><span>{t('nav.page',{page:page+1,total:Math.max(1,total)})}</span><button disabled={page+1>=total} onClick={()=>onChange(page+1)}>{t("ui.next")}</button></nav>;}
-export function InvitationNav({id}:{id:string}){
-  const {t}=useLocale();return <nav className="tabs" aria-label={t("ui.invitationTools")}><Link to={`/invitations/${id}`}>{t("ui.invitation")}</Link><Link to={`/invitations/${id}/edit`}>{t("ui.editDesign")}</Link><Link to={`/invitations/${id}/guests`}>{t("ui.guestList")}</Link><Link to={`/invitations/${id}/rsvps`}>{t("ui.rsvps")}</Link></nav>;}
+export function InvitationNav({id,includeInvitation=true}:{id:string;includeInvitation?:boolean}){
+  const {t}=useLocale();return <nav className="tabs" aria-label={t("ui.invitationTools")}>{includeInvitation&&<Link to={`/invitations/${id}`}>{t("ui.invitation")}</Link>}<Link to={`/invitations/${id}/edit`}>{t("ui.editDesign")}</Link><Link to={`/invitations/${id}/guests`}>{t("ui.guestList")}</Link><Link to={`/invitations/${id}/rsvps`}>{t("ui.rsvps")}</Link></nav>;}
 export function Image({path,auth=false,alt}:{path:string;auth?:boolean;alt:string}){
   const {t}=useLocale();
   const {token}=useAuth();const [media,setMedia]=useState<{path:string;token:string|null;url:string;failed:boolean}|null>(null);

@@ -26,7 +26,7 @@ async function readFrame(id:string,key:string,options:StoryboardOptions,fingerpr
 export function CinematicPreview({id,eventId,cardLanguage}:{id:string;eventId:number;cardLanguage?:Language}) {
   const {language,t} = useLocale();
   const templates = useQuery({queryKey:['cinematic-templates'],queryFn:({signal})=>api.cinematicTemplates(signal)});
-  const schedule = useQuery({queryKey:['ceremonies',eventId,id],queryFn:()=>api.ceremonySchedule(id)});
+  const schedule = useQuery({queryKey:['ceremonies',eventId,id],queryFn:({signal})=>api.ceremonySchedule(id,signal)});
   const [code,setCode] = useState('');
   const [locale,setLocale] = useState<Language>(cardLanguage ?? language);
   const [selected,setSelected] = useState<number[]|undefined>();
@@ -67,6 +67,7 @@ export function CinematicPreview({id,eventId,cardLanguage}:{id:string;eventId:nu
   return <section className="panel cinematic-panel" aria-labelledby="cinematic-title">
     <h2 id="cinematic-title">{t('cinematic.title')}</h2>
     <p>{t('cinematic.sceneStill')}</p>
+    <p className="muted">{t('cinematic.draftLifecycle')}</p>
     <div className="cinematic-layout">
       <div>
         {(templates.isPending || schedule.isPending) && <Loading/>}

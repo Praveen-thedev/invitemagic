@@ -66,6 +66,8 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await primaryCopy.getByRole('button',{name:'Move up'}).click();
   await expect(primaryCopy).toContainText('Position 1 of 2');
   const cinema=page.getByRole('region',{name:'Cinematic preview'});
+  await expect(cinema).toHaveCount(0);
+  await page.getByRole('link',{name:'Cinematic Studio'}).click();
   await expect(cinema.getByLabel('Cinematic template')).toHaveValue('ROYAL_PALACE_01/1');
   await cinema.getByLabel('Closing message (optional)').fill('See you at the palace');
   await cinema.getByRole('button',{name:'Generate storyboard'}).click();
@@ -83,6 +85,7 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await cinema.getByRole('button',{name:'Reload storyboard'}).click();
   await expect(opening).toBeVisible({timeout:15000});
   await expect(cinema.getByLabel('Closing message (optional)')).toHaveValue('See you at the palace');
+  await page.getByRole('link',{name:'Overview'}).click();
   await page.getByRole('link',{name:'Edit design'}).click();await page.getByLabel('Venue',{exact:true}).fill('Updated Palace');await page.getByRole('button',{name:'Save & regenerate'}).click();await expect(page).toHaveURL(new RegExp(`/invitations/${invitationId}$`));
   await expect(primaryCopy).toContainText('Position 1 of 2');
   await expect(schedule.getByText(/Updated Palace/)).toBeVisible();
@@ -111,6 +114,10 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await publicPage.reload();await expect(publicPage.getByRole('heading',{name:'This invitation is unavailable'})).toBeVisible();
   await page.getByRole('link',{name:'Guest list',exact:true}).click();await page.getByRole('row').filter({hasText:'Test Guest'}).getByRole('button',{name:'Invite',exact:true}).click();await page.getByLabel('Link ID to revoke').fill(String(guestLink.id));page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Revoke personal link',exact:true}).click();await expect(page.getByText('Personal link revoked.')).toBeVisible();await guestPage.reload();await expect(guestPage.getByRole('heading',{name:'This invitation is unavailable'})).toBeVisible();
   const otherPage=await browser.newPage();await otherPage.goto(new URL(`/invitations/${invitationId}`,page.url()).href);await signIn(otherPage,other);await expect(otherPage.getByRole('alert')).toContainText('unavailable or you do not have access');
+  await otherPage.goto(new URL(`/invitations/${invitationId}/cinematic`,page.url()).href);
+  await signIn(otherPage,other);
+  await expect(otherPage.getByRole('alert')).toContainText('unavailable or you do not have access');
+  await expect(otherPage.getByRole('navigation',{name:'Invitation sections'})).toHaveCount(0);
   await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(await page.evaluate(()=>localStorage.length)).toBe(0);
   await guestPage.close();await publicPage.close();await otherPage.close();
 });
@@ -175,6 +182,7 @@ test('keeps card language independent, persists Hindi UI, and checks desktop and
   await expect(schedule.getByRole('article',{name:'परिवार की हल्दी 💌'})).toBeVisible();
 
   const cinema=page.getByRole('region',{name:'सिनेमाई पूर्वावलोकन'});
+  await page.getByRole('link',{name:'सिनेमाई स्टूडियो'}).click();
   await cinema.getByLabel('दृश्यों की भाषा').selectOption('hi');
   await cinema.getByRole('button',{name:'स्टोरीबोर्ड बनाएँ'}).click();
   const hindiScene=cinema.getByRole('img',{name:'सादर आमंत्रण का दृश्य पूर्वावलोकन'});
@@ -277,24 +285,58 @@ test('two owned invitations display and edit the same wedding schedule',async({p
   await expect(sharedReception).toContainText('Position 2 of 2');
 });
 
-test('renders a private video, resumes history after reload and cancels a second job',async({page,request})=>{
+test('renders a private video across Studio navigation, reload and cancellation',async({page,request},testInfo)=>{
   const {E2E_VIDEO,E2E_SHARED_FIRST,CEREMONY_TEST_LOGIN,CEREMONY_TEST_PASSWORD}=process.env;
   test.skip(E2E_VIDEO!=='true' || !E2E_SHARED_FIRST || !CEREMONY_TEST_LOGIN || !CEREMONY_TEST_PASSWORD,
     'Requires the disposable backend worker and an owned invitation fixture');
   const invitation=E2E_SHARED_FIRST!;
   const base=`/api/v1/invitations/${invitation}/cinematic/videos`;
-  const login=async(hindi:boolean)=>{
+  const overviewPath=`/invitations/${invitation}`;
+  const studioPath=overviewPath+'/cinematic';
+  const login=async(hindi:boolean,destination:string)=>{
     await page.getByLabel(hindi?'ईमेल पता':'Email address').fill(CEREMONY_TEST_LOGIN!);
     await page.getByLabel(hindi?'पासवर्ड':'Password',{exact:true}).fill(CEREMONY_TEST_PASSWORD!);
     await page.getByRole('button',{name:hindi?'साइन इन करें':'Sign in',exact:true}).click();
-    await expect(page).toHaveURL(new RegExp(`/invitations/${invitation}$`));
+    await expect(page).toHaveURL(new RegExp(destination+'$'));
   };
-  await page.goto(`/invitations/${invitation}`);
-  await login(false);
+  await page.goto(overviewPath);
+  await login(false,overviewPath);
+  const sections=page.getByRole('navigation',{name:'Invitation sections'});
+  const overview=sections.getByRole('link',{name:'Overview'});
+  const studio=sections.getByRole('link',{name:'Cinematic Studio'});
+  await expect(overview).toHaveAttribute('aria-current','page');
+  await overview.focus();
+  await page.keyboard.press('Tab');
+  await expect(studio).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(studioPath+'$'));
+  await expect(studio).toHaveAttribute('aria-current','page');
+  await page.goBack();
+  await expect(overview).toHaveAttribute('aria-current','page');
+  await page.goForward();
+  await expect(studio).toHaveAttribute('aria-current','page');
   const cinema=page.getByRole('region',{name:'Cinematic preview'});
+  await cinema.getByLabel('Scene language').selectOption('en');
+  await cinema.getByLabel('Closing message (optional)').fill('See you at the palace');
+  await cinema.getByRole('button',{name:'Generate storyboard'}).click();
+  const opening=cinema.getByRole('img',{name:'Scene preview for You are invited'});
+  await expect(opening).toBeVisible();
+  await expect.poll(()=>opening.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(576);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:testInfo.outputPath('studio-desktop-en.png')});
+  await page.setViewportSize({width:390,height:920});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('studio-mobile-en.png'),fullPage:true});
+  await page.setViewportSize({width:1280,height:900});
   await cinema.getByLabel('Scene language').selectOption('hi');
   await cinema.getByRole('button',{name:'Generate storyboard'}).click();
   await cinema.getByLabel('Background music').selectOption('PALACE_DUSK_V1');
+  let submissions=0, historyReads=0;
+  page.on('request',req=>{
+    const url=new URL(req.url());
+    if(url.pathname===base && req.method()==='POST') submissions++;
+    if(url.pathname===base && req.method()==='GET') historyReads++;
+  });
   const creation=page.waitForResponse(r=>r.url().endsWith(base)&&r.request().method()==='POST');
   await cinema.getByRole('button',{name:'Render video',exact:true}).click();
   const queued=await creation;
@@ -302,9 +344,21 @@ test('renders a private video, resumes history after reload and cancels a second
   const id=(await queued.json() as {id:string}).id;
   const jobs=page.getByRole('list',{name:'Video jobs'});
   await expect(jobs.getByRole('progressbar')).toBeVisible();
+  await overview.click();
+  await expect(cinema).toHaveCount(0);
+  const readsWhileAway=historyReads;
+  await new Promise(resolve=>setTimeout(resolve,2300));
+  expect(historyReads).toBe(readsWhileAway);
+  const remount=page.waitForResponse(r=>new URL(r.url()).pathname===base&&r.request().method()==='GET');
+  await studio.click();
+  expect((await (await remount).json()).jobs.map((job:{id:string})=>job.id)).toContain(id);
+  expect(submissions).toBe(1);
+  await expect(cinema.getByLabel('Closing message (optional)')).toHaveValue('');
+  await expect(cinema.getByRole('button',{name:'Render video',exact:true})).toHaveCount(0);
   await page.getByLabel('App language',{exact:true}).selectOption('hi');
   await page.reload();
-  await login(true);
+  await login(true,studioPath);
+  await expect(page.getByRole('link',{name:'सिनेमाई स्टूडियो'})).toHaveAttribute('aria-current','page');
 
   const localized=page.getByRole('list',{name:'वीडियो कार्य'});
   await expect(localized.getByRole('button',{name:'MP4 डाउनलोड करें'})).toBeVisible({timeout:135000});
@@ -321,7 +375,9 @@ test('renders a private video, resumes history after reload and cancels a second
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   const downloading=page.waitForEvent('download');
   await localized.getByRole('button',{name:'MP4 डाउनलोड करें'}).click();
-  expect((await downloading).suggestedFilename()).toBe('invitemagic-video.mp4');
+  const download=await downloading;
+  expect(download.suggestedFilename()).toBe('invitemagic-video.mp4');
+  await download.saveAs(testInfo.outputPath('invitemagic-video.mp4'));
 
   const {accessToken}=await (await request.post('/api/v1/auth/login',{
     data:{login:CEREMONY_TEST_LOGIN,password:CEREMONY_TEST_PASSWORD},
@@ -333,8 +389,23 @@ test('renders a private video, resumes history after reload and cancels a second
   expect((await range.body()).length).toBe(10);
   expect((await request.head(`${base}/${id}/content`,{headers})).status()).toBe(200);
 
-  await page.getByRole('region',{name:'सिनेमाई पूर्वावलोकन'}).getByRole('button',{name:'स्टोरीबोर्ड बनाएँ'}).click();
+  const hindiStudio=page.getByRole('region',{name:'सिनेमाई पूर्वावलोकन'});
+  await hindiStudio.getByLabel('दृश्यों की भाषा').selectOption('hi');
+  await hindiStudio.getByRole('button',{name:'स्टोरीबोर्ड बनाएँ'}).click();
+  const hindiOpening=hindiStudio.getByRole('img',{name:'सादर आमंत्रण का दृश्य पूर्वावलोकन'});
+  await expect(hindiOpening).toBeVisible();
+  await expect.poll(()=>hindiOpening.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(576);
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await page.screenshot({path:testInfo.outputPath('studio-mobile-hi.png'),fullPage:true});
+  await page.setViewportSize({width:1280,height:900});
+  await page.screenshot({path:testInfo.outputPath('studio-desktop-hi.png')});
   await page.getByRole('button',{name:'वीडियो तैयार करें',exact:true}).click();
   await localized.getByRole('button',{name:'वीडियो रद्द करें'}).click();
   await expect(localized.getByText('रद्द',{exact:true})).toBeVisible({timeout:25000});
+  if(process.env.E2E_SHARED_SECOND){
+    await page.goto(`/invitations/${process.env.E2E_SHARED_SECOND}/cinematic`);
+    await login(true,`/invitations/${process.env.E2E_SHARED_SECOND}/cinematic`);
+    await expect(page.getByRole('list',{name:'वीडियो कार्य'}).getByRole('button',{name:'MP4 डाउनलोड करें'})).toHaveCount(0);
+    await expect(page.locator('video')).toHaveCount(0);
+  }
 });

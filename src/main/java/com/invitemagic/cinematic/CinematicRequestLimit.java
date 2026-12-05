@@ -9,7 +9,7 @@ import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAdapter;
 
-@ControllerAdvice(assignableTypes = CinematicController.class)
+@ControllerAdvice(assignableTypes = {CinematicController.class, VideoController.class})
 class CinematicRequestLimit extends RequestBodyAdviceAdapter {
     @Override
     public boolean supports(MethodParameter parameter, Type target, Class<? extends HttpMessageConverter<?>> converter) {

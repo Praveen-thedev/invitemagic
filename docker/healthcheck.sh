@@ -3,7 +3,7 @@ set -euo pipefail
 
 group=${1:-readiness}
 expected=${2:-200}
-[[ "$group" == readiness || "$group" == liveness ]]
+[[ "$group" == readiness || "$group" == liveness || "$group" == video ]]
 
 timeout 5s bash -ec '
     exec 3<>/dev/tcp/127.0.0.1/8081

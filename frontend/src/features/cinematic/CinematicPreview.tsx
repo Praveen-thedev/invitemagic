@@ -5,10 +5,23 @@ import {Alert,Field,Input,Loading,Submit,useAction} from '../../components/UI';
 import {useLocale,type Language} from '../../i18n/locale';
 import type {CinematicTemplate,MessageLanguage,Storyboard,StoryboardOptions} from '../../types/api';
 
+import {VideoRenderPanel} from './VideoRenderPanel';
+
 type Generated = {story:Storyboard;options:StoryboardOptions};
 type Frame = {url:string;error?:never} | {error:unknown;url?:never};
 const pageSize = 4;
 const templateKey=(template:CinematicTemplate)=>`${template.templateCode}/${template.templateVersion}`;
+
+async function readFrame(id:string,key:string,options:StoryboardOptions,fingerprint:string,signal:AbortSignal) {
+  try {
+    return await api.cinematicFrame(id,key,options,fingerprint,signal);
+  } catch(error) {
+    if(!(error instanceof ApiError) || error.status!==429) throw error;
+    await new Promise(resolve=>window.setTimeout(resolve,600));
+    signal.throwIfAborted();
+    return api.cinematicFrame(id,key,options,fingerprint,signal);
+  }
+}
 
 export function CinematicPreview({id,eventId,cardLanguage}:{id:string;eventId:number;cardLanguage?:Language}) {
   const {language,t} = useLocale();
@@ -53,7 +66,7 @@ export function CinematicPreview({id,eventId,cardLanguage}:{id:string;eventId:nu
 
   return <section className="panel cinematic-panel" aria-labelledby="cinematic-title">
     <h2 id="cinematic-title">{t('cinematic.title')}</h2>
-    <p>{t('cinematic.still')}</p>
+    <p>{t('cinematic.sceneStill')}</p>
     <div className="cinematic-layout">
       <div>
         {(templates.isPending || schedule.isPending) && <Loading/>}
@@ -128,6 +141,8 @@ export function CinematicPreview({id,eventId,cardLanguage}:{id:string;eventId:nu
       </div>
       {generated && <StoryboardPanel id={id} generated={generated} onReload={()=>generate(generated.options)}/>}
     </div>
+    <VideoRenderPanel key={id} id={id} draft={generated}
+      reloadStoryboard={()=>{if(generated) generate(generated.options);}}/>
   </section>;
 }
 
@@ -168,7 +183,7 @@ function ScenePage({id,generated,selected,setSelected,onReload}:{
         if (controller.signal.aborted) break;
         if (cache.has(item.sceneKey)) continue;
         try {
-          const png = await api.cinematicFrame(id,item.sceneKey,options,story.snapshotFingerprint,controller.signal);
+          const png = await readFrame(id,item.sceneKey,options,story.snapshotFingerprint,controller.signal);
           if (controller.signal.aborted) break;
           cache.set(item.sceneKey,{url:URL.createObjectURL(png)});
         } catch (error) {

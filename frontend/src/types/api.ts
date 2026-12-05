@@ -121,3 +121,28 @@ export interface Storyboard {
   scenes: CinematicScene[];
   warnings: string[];
 }
+
+export type VideoStatus = 'QUEUED'|'RUNNING'|'COMPLETED'|'FAILED'|'CANCELLED';
+export type VideoPhase = 'WAITING'|'PREFLIGHT'|'RENDERING'|'ENCODING'|'VERIFYING'|'PUBLISHING'|'DONE';
+export type VideoFailure = 'TEMPLATE_VERSION_UNAVAILABLE'|'TEXT_OVERFLOW'|'SNAPSHOT_INVALID'|'RESOURCE_LIMIT'|
+  'RENDERER_UNAVAILABLE'|'ENCODER_FAILED'|'INVALID_VIDEO'|'STORAGE_FAILED'|'ATTEMPT_EXPIRED';
+export interface VideoJob {
+  id:string;
+  status:VideoStatus;
+  phase:VideoPhase;
+  progress:number;
+  attempts:number;
+  cancelRequested:boolean;
+  failureCode:VideoFailure|null;
+  failureScene:string|null;
+  retryable:boolean;
+  createdAt:string;
+  updatedAt:string;
+  startedAt:string|null;
+  finishedAt:string|null;
+  video:{byteCount:number;durationMs:number;frameCount:number;width:number;height:number;fps:number;
+    videoCodec:string;audioCodec:string|null;sha256:string}|null;
+}
+export interface VideoHistory {rendererAvailable:boolean;jobs:VideoJob[];hasMore:boolean}
+export interface VideoMusic {code:string;name:string;license:string}
+export interface VideoSubmit {options:StoryboardOptions;snapshotFingerprint:string;musicCode:string|null}

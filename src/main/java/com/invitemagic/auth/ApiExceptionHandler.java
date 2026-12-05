@@ -18,7 +18,7 @@ public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<ProblemDetail> status(ResponseStatusException exception) {
-        return ResponseEntity.status(exception.getStatusCode()).body(
+        return ResponseEntity.status(exception.getStatusCode()).headers(exception.getHeaders()).body(
                 ProblemDetail.forStatusAndDetail(exception.getStatusCode(), CustomerMessages.detail(exception.getReason())));
     }
     @ExceptionHandler(AuthenticationException.class)

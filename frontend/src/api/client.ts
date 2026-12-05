@@ -1,5 +1,5 @@
 import {appLanguage,translate} from '../i18n/locale';
-import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite,CinematicTemplate,Storyboard,StoryboardOptions} from '../types/api';
+import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite,CinematicTemplate,Storyboard,StoryboardOptions,VideoHistory,VideoJob,VideoMusic,VideoSubmit} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
 export const session = {set(token:string|null){accessToken=token;},onExpired(handler:(()=>void)|null){expiryHandler=handler;}};
@@ -69,6 +69,20 @@ export const api={
       throw new ApiError(400,translate('ui.previewUnavailable'));
     }
     return result.blob();
+  },
+  videoHistory:(id:string,page:number,signal:AbortSignal)=>request<VideoHistory>(`${inv(id)}/cinematic/videos?page=${page}`,{auth:true,signal}),
+  videoMusic:(signal:AbortSignal)=>request<VideoMusic[]>('/api/v1/cinematic/music',{auth:true,signal}),
+  submitVideo:(id:string,body:VideoSubmit,key:string)=>request<VideoJob>(`${inv(id)}/cinematic/videos`,{auth:true,method:'POST',body,headers:{'Idempotency-Key':key}}),
+  cancelVideo:(id:string,job:string)=>request<VideoJob>(`${inv(id)}/cinematic/videos/${encodeURIComponent(job)}/cancel`,{auth:true,method:'POST'}),
+  videoFile:async(id:string,job:string,save:boolean,length:number,signal:AbortSignal):Promise<Blob>=>{
+    if (!Number.isSafeInteger(length) || length<1 || length>104857600) throw new ApiError(400,translate('video.file'));
+    const result=await response(`${inv(id)}/cinematic/videos/${encodeURIComponent(job)}/${save?'download':'content'}`,{auth:true,signal});
+    if (result.headers.get('Content-Type')?.split(';')[0]!=='video/mp4' || Number(result.headers.get('Content-Length'))!==length) {
+      throw new ApiError(400,translate('video.file'));
+    }
+    const file=await result.blob();
+    if (file.size!==length) throw new ApiError(400,translate('video.file'));
+    return file;
   },
   shares:(id:string)=>request<ShareMetadata[]>(`${inv(id)}/share-links`,{auth:true}),
   issue:(id:string,expiresAt?:string)=>request<Share>(`${inv(id)}/share-links`,{auth:true,method:'POST',body:expiresAt?{expiresAt}:{}}),

@@ -21,6 +21,7 @@ export function VideoRenderPanel({id,draft,reloadStoryboard}:{
   const history=useQuery({
     queryKey:['video-history',id,page],
     queryFn:({signal})=>api.videoHistory(id,page,signal),
+    refetchOnMount:'always',
     refetchIntervalInBackground:false,
     refetchInterval:query=>{
       const jobs=query.state.data?.jobs.filter(active) ?? [];

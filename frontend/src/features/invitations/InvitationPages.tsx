@@ -1,8 +1,8 @@
 import {useState,useRef} from 'react';
-import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';
+import {Link,NavLink,Outlet,useNavigate,useOutletContext,useParams,useSearchParams} from 'react-router-dom';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {api,ApiError} from '../../api/client';
-import type {Wedding} from '../../types/api';
+import type {Invitation,Wedding} from '../../types/api';
 import {Alert,Download,Empty,Field,Heading,Image,Input,InvitationNav,Loading,Notice,Pagination,Submit,PdfPreview,formValues,today,useAction} from '../../components/UI';
 import {previewPath,templateName,statusLabel,useLocale,type Language} from '../../i18n/locale';
 import {CinematicPreview} from '../cinematic/CinematicPreview';
@@ -80,7 +80,41 @@ export function InvitationForm({edit=false}:{edit?:boolean}){
     </section><aside>{edit&&detail.data?.imageUrl?<Image path={detail.data.imageUrl} auth alt={t("ui.currentInvitation")}/>:!edit&&selected?<><Image path={previewPath(selected.previewUrl,cardLanguage)} alt={t('invitation.create.sample')}/><p className="muted">{t('invitation.create.sampleHelp')}</p></>:<div className="paper-note"><span aria-hidden="true">✧</span><h2>{t("ui.fromALovelyIdea")}<br/>{t("ui.toALastingMemory")}</h2><p>{t("ui.yourDesignWillAppearHereAfterGeneration")}</p><Link to="/templates">{t("ui.exploreTheCollection")}</Link></div>}</aside></div>
   </>;
 }
+type InvitationContext = {id:string; invitation:Invitation};
+const invitationTabs = [
+  {path:'.',label:'invitation.overview'},
+  {path:'cinematic',label:'invitation.cinematicStudio'},
+] as const;
+
 export function InvitationDetail(){
-  const {language,t}=useLocale();const {id=''}=useParams();const query=useQuery({queryKey:['invitation',id],queryFn:()=>api.invitation(id)});if(query.isPending)return <Loading/>;if(query.isError)return <Alert error={query.error}/>;const i=query.data;return <><InvitationNav id={id}/><Heading eyebrow={t('invitation.number',{id:i.id})} title={templateName(i.templateCode,i.templateName,language)}><span className="badge">{statusLabel(i.status,language)}</span></Heading><div className="split"><div>{i.imageUrl?<Image key={i.imageUrl+i.createdAt} path={i.imageUrl} auth alt={t("ui.yourGeneratedWeddingInvitation")}/>:<Empty>{t("ui.yourPreviewIsNotAvailableYet")}</Empty>}<div className="actions">{i.imageUrl&&<Download path={i.imageUrl} label={t("ui.downloadPng")}/>}{i.pdfUrl&&<Download path={i.pdfUrl} label={t("ui.downloadPdf")}/>}</div>{i.pdfUrl&&<PdfPreview path={i.pdfUrl}/>}</div><div><section className="panel"><p className="eyebrow">{t("ui.nextBringYourPeopleTogether")}</p><h2>{t("ui.goodThingsAreShared")}</h2><p>{t("ui.addYourGuestsEnableRsvpsAndSendEach")}</p><div className="actions"><Link className="button" to={`/invitations/${id}/guests`}>{t("ui.manageGuests")}</Link><Link to={`/invitations/${id}/rsvps`}>{t("ui.rsvpSettings")}</Link></div></section><CeremonySchedule key={id+':'+i.eventId} id={id} eventId={i.eventId}/><Sharing id={id}/><InvitationMessaging key={id} id={id} cardLanguage={i.language}/><p className="muted">{t("ui.downloadsAreFetchedPrivatelyWithYourCurrentSession")}</p></div></div><CinematicPreview key={id+':'+i.eventId} id={id} eventId={i.eventId} cardLanguage={i.language}/></>;}
+  const {language,t}=useLocale();
+  const {id=''}=useParams();
+  const query=useQuery({queryKey:['invitation',id],queryFn:({signal})=>api.invitation(id,signal)});
+  if(query.isPending)return <Loading/>;
+  if(query.isError)return <Alert error={query.error}/>;
+  const invitation=query.data;
+  return <>
+    <Heading eyebrow={t('invitation.number',{id:invitation.id})} title={templateName(invitation.templateCode,invitation.templateName,language)}>
+      <span className="badge">{statusLabel(invitation.status,language)}</span>
+    </Heading>
+    <nav className="invitation-tabs" aria-label={t('invitation.sections')}>
+      {invitationTabs.map(({path,label})=><NavLink key={path} to={path} end>{t(label)}</NavLink>)}
+    </nav>
+    <Outlet context={{id,invitation} satisfies InvitationContext}/>
+  </>;
+}
 
+export function InvitationOverview(){
+  const {t}=useLocale();
+  const {id,invitation:i}=useOutletContext<InvitationContext>();
+  return <>
+    <InvitationNav id={id} includeInvitation={false}/>
+    <div className="split"><div>{i.imageUrl?<Image key={i.imageUrl+i.createdAt} path={i.imageUrl} auth alt={t("ui.yourGeneratedWeddingInvitation")}/>:<Empty>{t("ui.yourPreviewIsNotAvailableYet")}</Empty>}<div className="actions">{i.imageUrl&&<Download path={i.imageUrl} label={t("ui.downloadPng")}/>}{i.pdfUrl&&<Download path={i.pdfUrl} label={t("ui.downloadPdf")}/>}</div>{i.pdfUrl&&<PdfPreview path={i.pdfUrl}/>}</div><div><section className="panel"><p className="eyebrow">{t("ui.nextBringYourPeopleTogether")}</p><h2>{t("ui.goodThingsAreShared")}</h2><p>{t("ui.addYourGuestsEnableRsvpsAndSendEach")}</p><div className="actions"><Link className="button" to={`/invitations/${id}/guests`}>{t("ui.manageGuests")}</Link><Link to={`/invitations/${id}/rsvps`}>{t("ui.rsvpSettings")}</Link></div></section><CeremonySchedule key={id+':'+i.eventId} id={id} eventId={i.eventId}/><Sharing id={id}/><InvitationMessaging key={id} id={id} cardLanguage={i.language}/><p className="muted">{t("ui.downloadsAreFetchedPrivatelyWithYourCurrentSession")}</p></div></div>
+  </>;
+}
 
+export function InvitationCinematicStudio(){
+  const {id,invitation}=useOutletContext<InvitationContext>();
+  return <CinematicPreview key={id+':'+invitation.eventId} id={id}
+    eventId={invitation.eventId} cardLanguage={invitation.language}/>;
+}

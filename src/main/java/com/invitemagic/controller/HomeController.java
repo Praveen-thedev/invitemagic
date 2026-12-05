@@ -12,6 +12,6 @@ public class HomeController {
     // SPA document routes only; personal data still requires the separately secured /api/v1 APIs.
     @GetMapping({"/templates", "/templates/{code}", "/register", "/login", "/dashboard", "/account",
             "/invitations", "/invitations/new", "/invitations/{id}", "/invitations/{id}/edit",
-            "/invitations/{id}/guests", "/invitations/{id}/rsvps", "/i/{token}", "/g/{token}"})
+            "/invitations/{id}/guests", "/invitations/{id}/rsvps", "/invitations/{id}/cinematic", "/i/{token}", "/g/{token}"})
     public String frontend() { return "forward:/index.html"; }
 }

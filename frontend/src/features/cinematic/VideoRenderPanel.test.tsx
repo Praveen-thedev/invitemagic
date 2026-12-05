@@ -85,3 +85,16 @@ it('loads a bounded private result without a storyboard draft and revokes the pl
   unmount();
   expect(revoke).toHaveBeenCalledWith('blob:fixture-video');
 });
+
+it('aborts an in-flight history read when the studio is left',async()=>{
+  let signal:AbortSignal|null|undefined;
+  vi.stubGlobal('fetch',vi.fn((_path:string,options:RequestInit)=>{
+    signal=options.signal;
+    return new Promise<Response>(()=>{});
+  }));
+  const {unmount}=open(false);
+  await waitFor(()=>expect(signal).toBeDefined());
+  expect(signal?.aborted).toBe(false);
+  unmount();
+  expect(signal?.aborted).toBe(true);
+});

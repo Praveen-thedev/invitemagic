@@ -34,4 +34,11 @@ test('Spring Boot serves ceremony and cinematic previews from the packaged bundl
   const frame=cinematic.getByRole('img',{name:'Scene preview for सादर आमंत्रण'});
   await expect(frame).toBeVisible({timeout:15000});
   await expect.poll(()=>frame.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(576);
+  if(process.env.E2E_VIDEO==='true') {
+    const jobs=page.getByRole('list',{name:'Video jobs'});
+    await expect(jobs.getByText('Completed',{exact:true})).toBeVisible();
+    await jobs.getByRole('button',{name:'Load video for playback'}).click();
+    await expect.poll(()=>page.locator('video.video-playback').evaluate((element:HTMLVideoElement)=>element.videoWidth))
+      .toBe(1080);
+  }
 });

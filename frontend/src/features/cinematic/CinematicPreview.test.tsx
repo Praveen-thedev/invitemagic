@@ -47,6 +47,8 @@ function mockBackend(preview:(path:string,call:RequestInit)=>Response|Promise<Re
     story:(options:StoryboardOptions)=>Storyboard=settingsForOptions) {
   const fetcher=vi.fn((path:string,call:RequestInit)=>{
     if (path.endsWith('/templates')) return Promise.resolve(json([template]));
+    if (path.includes('/cinematic/videos')) return Promise.resolve(json({rendererAvailable:false,jobs:[],hasMore:false}));
+    if (path.endsWith('/cinematic/music')) return Promise.resolve(json([]));
     if (path.endsWith('/ceremonies')) return Promise.resolve(json(schedule));
     if (path.endsWith('/storyboard')) return Promise.resolve(json(story(JSON.parse(String(call.body)) as StoryboardOptions)));
     return Promise.resolve(preview(path,call));

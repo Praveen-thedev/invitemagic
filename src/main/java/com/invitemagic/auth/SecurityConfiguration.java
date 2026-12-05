@@ -82,7 +82,8 @@ public class SecurityConfiguration {
                                 && "127.0.0.1".equals(request.getRemoteAddr())
                                 && HttpMethod.GET.matches(request.getMethod())
                                 && ("/actuator/health/liveness".equals(request.getRequestURI())
-                                || "/actuator/health/readiness".equals(request.getRequestURI()))).permitAll()
+                                || "/actuator/health/readiness".equals(request.getRequestURI())
+                                || "/actuator/health/video".equals(request.getRequestURI()))).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/shares/*/rsvps").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/v1/public/guests/*/invitation","/api/v1/public/guests/*/image","/api/v1/public/guests/*/pdf").permitAll()
@@ -94,6 +95,7 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invitations/*", "/api/v1/public/invitations/*/image", "/api/v1/public/invitations/*/pdf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/templates", "/api/v1/templates/*/preview").permitAll()
                         .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/cinematic/templates",
+                                "/api/v1/cinematic/music",
                                 "/api/v1/me", "/api/v1/me/**")
                         .hasRole("CUSTOMER")
                         .anyRequest().denyAll())

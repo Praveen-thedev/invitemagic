@@ -11,6 +11,9 @@ db=
 backend=
 frontend=
 network=
+logdir="${CI_ARTIFACT_DIR:-target/backend-diagnostics}"
+mkdir -p "$logdir"
+log_index=0
 
 cleanup() {
     for container in "$frontend" "$backend" "$db"; do
@@ -28,8 +31,13 @@ run_logged() {
     local label=$1
     shift
     printf '%s\n' "$label"
-    if ! "$@" >"$workspace/command.log" 2>&1; then
-        printf '%s failed. See the test summary when available.\n' "$label" >&2
+    log_index=$((log_index+1))
+    local log="$logdir/$(printf '%02d' "$log_index").log"
+    printf '%s\n' "$label" >"$log"
+    if ! "$@" 2>&1 | sed -E \
+        -e 's#(Bearer )[A-Za-z0-9._-]+#\1[redacted]#g' \
+        -e 's#(/api/v1/public/(invitations|guests|shares)/)[A-Za-z0-9_-]{43}#\1[redacted]#g' >>"$log"; then
+        printf '%s failed. See backend-diagnostics artifact log %02d.\n' "$label" "$log_index" >&2
         return 1
     fi
 }
@@ -50,6 +58,14 @@ export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=\"$workspace/java\""
 export INVITEMAGIC_TEST_MYSQL_DATADIR="/invitemagic-ci-$suffix"
 export SPRING_DATASOURCE_USERNAME=root
 export SPRING_DATASOURCE_PASSWORD=disposable-ci-mysql-fixture
+export INVITEMAGIC_VIDEO_TEST_FFMPEG=$(command -v ffmpeg)
+export INVITEMAGIC_VIDEO_TEST_FFPROBE=$(command -v ffprobe)
+run_logged 'Identify and verify the FFmpeg toolchain' bash -ec '
+    test -x "$INVITEMAGIC_VIDEO_TEST_FFMPEG"
+    test -x "$INVITEMAGIC_VIDEO_TEST_FFPROBE"
+    "$INVITEMAGIC_VIDEO_TEST_FFMPEG" -version
+    "$INVITEMAGIC_VIDEO_TEST_FFPROBE" -version
+'
 
 network=$(docker network create "invitemagic-ci-$suffix")
 db=$(docker run -d --network "$network" --network-alias mysql \
@@ -72,7 +88,7 @@ SPRING_DATASOURCE_URL=$(cat "$workspace/test-url")
 
 timestamp=$(git show -s --format=%cI HEAD)
 run_logged 'Run the complete backend suite and package the verified jar' bash ./mvnw -B -ntp \
-    -DfailIfNoTests=true "-Dproject.build.outputTimestamp=$timestamp" verify
+    -DfailIfNoTests=true -Dvideo.requireEncoder=true "-Dproject.build.outputTimestamp=$timestamp" verify
 
 run_logged 'Verify MySQL identity and migrate a separate smoke fixture' java -cp "$classpath" \
     com.invitemagic.database.BootstrapTestDatabase "$workspace/smoke-url"
@@ -93,6 +109,7 @@ backend=$(docker run -d --network "$network" --network-alias backend -p 127.0.0.
     -e INVITEMAGIC_JDBC_URL="jdbc:mysql://mysql:3306/$smoke_schema?serverTimezone=UTC" \
     -e INVITEMAGIC_DB_USERNAME="$SPRING_DATASOURCE_USERNAME" \
     -e INVITEMAGIC_DB_PASSWORD="$SPRING_DATASOURCE_PASSWORD" \
+    -e APP_VIDEO_ENABLED=true \
     -e INVITEMAGIC_JWT_SECRET="$(openssl rand -base64 32)" \
     "$backend_image")
 frontend=$(docker run -d --network "$network" -p 127.0.0.1::8080 \
@@ -105,6 +122,7 @@ origin="http://$frontend_address"
 wait_for 'backend readiness' docker exec "$backend" invitemagic-health readiness 200
 wait_for 'frontend HTTP' curl -fsS --max-time 5 "$origin/"
 docker exec "$backend" invitemagic-health liveness 200
+run_logged 'Verify video readiness in the non-root backend image' docker exec "$backend" invitemagic-health video 200
 curl -fsS --max-time 10 "$origin/" >"$workspace/index"
 curl -fsS --max-time 10 "$origin/invitations/1/edit" >"$workspace/route"
 cmp "$workspace/index" "$workspace/route"

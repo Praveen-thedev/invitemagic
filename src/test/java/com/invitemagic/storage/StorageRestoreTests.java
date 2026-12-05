@@ -59,6 +59,9 @@ class StorageRestoreTests {
     @AfterEach void clean(){
         SecurityContextHolder.clearContext();if(tx==null)return;
         tx.executeWithoutResult(s->{for(var i:identities){Long id=i.customer();
+            em.createNativeQuery("DELETE a FROM cinematic_video_assets a JOIN cinematic_render_jobs j ON j.id=a.job_id WHERE j.owner_customer_id=:id").setParameter("id",id).executeUpdate();
+            em.createNativeQuery("DELETE FROM cinematic_render_jobs WHERE owner_customer_id=:id").setParameter("id",id).executeUpdate();
+            em.createNativeQuery("DELETE s FROM cinematic_render_snapshots s JOIN invitations i ON i.id=s.invitation_id JOIN wedding_events w ON w.id=i.event_id WHERE w.customer_id=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from InvitationShareLink s where s.invitation.event.customer.id=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from InvitationGuest g where g.invitation.event.customer.id=:id").setParameter("id",id).executeUpdate();
             em.createQuery("delete from AssetVersion v where v.customerId=:id").setParameter("id",id).executeUpdate();
@@ -90,6 +93,9 @@ class StorageRestoreTests {
                 .andExpect(status().isCreated());
         byte[] expectedPng=download(source,generated.invitationId(),"image",owner.token());
         byte[] expectedPdf=download(source,generated.invitationId(),"pdf",owner.token());
+        byte[] videoFixture="Synthetic restore transport fixture".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String job=videoFixture(original,generated.invitationId(),owner.customer(),videoFixture);
+        String contentUrl="/api/v1/invitations/"+generated.invitationId()+"/cinematic/videos/"+job+"/content";
         String restoreUrl=copyDisposableDatabase();
         Path restored=Files.createDirectory(workspace.resolve("restored"));
         // All paths are test-created children of @TempDir. Never move a computed external root.
@@ -116,6 +122,10 @@ class StorageRestoreTests {
                     .andExpect(jsonPath("$.ceremonies[0].title").value("Restore fixture"));
             assertArrayEquals(expectedPng,download(restoredMvc,generated.invitationId(),"image",owner.token()));
             assertArrayEquals(expectedPdf,download(restoredMvc,generated.invitationId(),"pdf",owner.token()));
+            restoredMvc.perform(get(contentUrl).header("Authorization","Bearer "+owner.token()))
+                    .andExpect(status().isOk()).andExpect(content().bytes(videoFixture));
+            restoredMvc.perform(get(contentUrl).header("Authorization","Bearer "+other.token()).header("Range","bytes=0-7"))
+                    .andExpect(status().isNotFound());
             assertArrayEquals(TestAssets.oldPng(),download(restoredMvc,legacy,"image",owner.token()));
             assertArrayEquals(TestAssets.oldPdf(),download(restoredMvc,legacy,"pdf",owner.token()));
             restoredMvc.perform(get("/api/v1/invitations/"+generated.invitationId()+"/image").header("Authorization","Bearer "+other.token())).andExpect(status().isNotFound());
@@ -131,13 +141,35 @@ class StorageRestoreTests {
                     .referenced(generated.invitationId(),version,ready.resolve("invitation-"+generated.invitationId()+".png").toString(),ready.resolve("invitation-"+generated.invitationId()+".pdf").toString()),"Relocated ready evidence remains held by its stable UUID");
             assertFalse(restoredContext.getBean(AssetStorageProperties.class).cleanupEnabled());
         }
-        System.out.println("RESTORE_DRILL_PASS elapsedSeconds="+(System.nanoTime()-started)/1_000_000_000.0+" privatePngPdf=verified legacyPngPdf=verified genericGuest=verified revokedExpiredOwnerIsolation=verified originalVolume=offline");
+        System.out.println("RESTORE_DRILL_PASS elapsedSeconds="+(System.nanoTime()-started)/1_000_000_000.0+" privatePngPdf=verified legacyPngPdf=verified genericGuest=verified revokedExpiredOwnerIsolation=verified videoTransport=verified originalVolume=offline");
+    }
+
+    private String videoFixture(Path root,long invitation,long owner,byte[] bytes)throws Exception {
+        String snapshot=UUID.randomUUID().toString(),job=UUID.randomUUID().toString(),key=UUID.randomUUID().toString();
+        var jdbc=new org.springframework.jdbc.core.JdbcTemplate(database);
+        String digest=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        Files.write(Files.createDirectories(root.resolve("videos")).resolve(key+".mp4"),bytes);
+        jdbc.update("""
+                INSERT INTO cinematic_render_snapshots (id,invitation_id,schema_version,template_code,template_version,
+                    template_digest,engine_revision,payload,payload_digest)
+                VALUES (?,?,1,'ROYAL_PALACE_01',1,?,'restore-fixture','{}',?)
+                """,snapshot,invitation,"a".repeat(64),"b".repeat(64));
+        jdbc.update("""
+                INSERT INTO cinematic_render_jobs (id,invitation_id,owner_customer_id,snapshot_id,idempotency_key,
+                    request_hash,status,phase,progress,attempts,finished_at)
+                VALUES (?,?,?,?,'restore-fixture',?,'COMPLETED','DONE',100,1,UTC_TIMESTAMP(6))
+                """,job,invitation,owner,snapshot,"c".repeat(64));
+        jdbc.update("""
+                INSERT INTO cinematic_video_assets (job_id,storage_key,byte_count,sha256,duration_ms,frame_count,
+                    width,height,fps,video_codec) VALUES (?,?,?,?,1000,30,1080,1920,30,'h264')
+                """,job,key,bytes.length,digest);
+        return job;
     }
     private byte[] download(MockMvc mvc,Long id,String kind,String token)throws Exception{
         return mvc.perform(get("/api/v1/invitations/"+id+"/"+kind).header("Authorization","Bearer "+token)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
     }
     private String copyDisposableDatabase()throws Exception{
-        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages","wedding_ceremonies"));
+        List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages","wedding_ceremonies","cinematic_video_admission","cinematic_render_snapshots","cinematic_render_jobs","cinematic_video_assets"));
         try(Connection source=database.getConnection()){
             String schema=source.getCatalog();
             DisposableMysql.verify(source);

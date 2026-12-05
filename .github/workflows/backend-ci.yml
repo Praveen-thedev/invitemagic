@@ -25,7 +25,13 @@ jobs:
           cache: maven
           cache-read-only: ${{ github.event_name == 'pull_request' }}
           overwrite-settings: false
+      - name: Install FFmpeg for required native media acceptance
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Maven verify and disposable container smoke
+        env:
+          CI_ARTIFACT_DIR: ${{ runner.temp }}/backend-diagnostics
         run: bash scripts/ci/backend.sh
       - name: Summarize and sanitize test reports
         if: always()
@@ -36,5 +42,7 @@ jobs:
         if: always()
         with:
           name: backend-test-results
-          path: ${{ runner.temp }}/backend-reports
+          path: |
+            ${{ runner.temp }}/backend-reports
+            ${{ runner.temp }}/backend-diagnostics
           retention-days: 7

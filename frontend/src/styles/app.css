@@ -23,3 +23,11 @@
 .cinematic-frames button[aria-pressed=true]{outline:2px solid var(--gold);outline-offset:1px}
 .cinematic-frames button img{display:block;width:100%;height:auto;aspect-ratio:9/16;margin:0 auto .3rem}
 @media(max-width:700px){.cinematic-layout{grid-template-columns:minmax(0,1fr);gap:1rem}}
+
+.video-jobs{border-top:1px solid var(--line);padding-top:1.4rem;margin-top:1.5rem}
+.video-history{list-style:none;padding:0;margin:1rem 0}
+.video-history>li{padding:.8rem;border:1px solid var(--line);border-radius:5px;margin-bottom:.6rem}
+.video-job-summary{display:flex;flex-wrap:wrap;gap:.5rem;align-items:baseline;justify-content:space-between}
+.video-job-summary time{font-size:.85rem;color:var(--muted)}
+.video-history progress{width:100%;margin-bottom:.5rem;accent-color:var(--green)}
+.video-playback{display:block;width:min(100%,22rem);aspect-ratio:9/16;background:#101522;margin:.6rem auto}

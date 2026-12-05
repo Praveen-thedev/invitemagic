@@ -73,6 +73,8 @@ test('real backend: registration to invitation, guests, sharing, RSVP, downloads
   await expect(opening).toBeVisible({timeout:15000});
   await expect.poll(()=>opening.evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBe(576);
   await expect(cinema.getByRole('button',{name:'Preview Wedding',exact:true})).toBeVisible();
+  await expect(cinema.getByRole('button',{name:'Preview Evening reception',exact:true}).locator('img'))
+    .toBeVisible({timeout:15000});
   expect((await request.put(`/api/v1/invitations/${invitationId}/messages/en`,{
     headers:privateHeaders,data:{tone:'SIMPLE',caption:'A revised greeting',hashtag:'#AtThePalace'},
   })).status()).toBe(200);
@@ -273,4 +275,66 @@ test('two owned invitations display and edit the same wedding schedule',async({p
   await page.evaluate(next=>{history.pushState(null,'',next);window.dispatchEvent(new PopStateEvent('popstate'));},
     `/invitations/${E2E_SHARED_FIRST}`);
   await expect(sharedReception).toContainText('Position 2 of 2');
+});
+
+test('renders a private video, resumes history after reload and cancels a second job',async({page,request})=>{
+  const {E2E_VIDEO,E2E_SHARED_FIRST,CEREMONY_TEST_LOGIN,CEREMONY_TEST_PASSWORD}=process.env;
+  test.skip(E2E_VIDEO!=='true' || !E2E_SHARED_FIRST || !CEREMONY_TEST_LOGIN || !CEREMONY_TEST_PASSWORD,
+    'Requires the disposable backend worker and an owned invitation fixture');
+  const invitation=E2E_SHARED_FIRST!;
+  const base=`/api/v1/invitations/${invitation}/cinematic/videos`;
+  const login=async(hindi:boolean)=>{
+    await page.getByLabel(hindi?'ईमेल पता':'Email address').fill(CEREMONY_TEST_LOGIN!);
+    await page.getByLabel(hindi?'पासवर्ड':'Password',{exact:true}).fill(CEREMONY_TEST_PASSWORD!);
+    await page.getByRole('button',{name:hindi?'साइन इन करें':'Sign in',exact:true}).click();
+    await expect(page).toHaveURL(new RegExp(`/invitations/${invitation}$`));
+  };
+  await page.goto(`/invitations/${invitation}`);
+  await login(false);
+  const cinema=page.getByRole('region',{name:'Cinematic preview'});
+  await cinema.getByLabel('Scene language').selectOption('hi');
+  await cinema.getByRole('button',{name:'Generate storyboard'}).click();
+  await cinema.getByLabel('Background music').selectOption('PALACE_DUSK_V1');
+  const creation=page.waitForResponse(r=>r.url().endsWith(base)&&r.request().method()==='POST');
+  await cinema.getByRole('button',{name:'Render video',exact:true}).click();
+  const queued=await creation;
+  expect(queued.status()).toBe(202);
+  const id=(await queued.json() as {id:string}).id;
+  const jobs=page.getByRole('list',{name:'Video jobs'});
+  await expect(jobs.getByRole('progressbar')).toBeVisible();
+  await page.getByLabel('App language',{exact:true}).selectOption('hi');
+  await page.reload();
+  await login(true);
+
+  const localized=page.getByRole('list',{name:'वीडियो कार्य'});
+  await expect(localized.getByRole('button',{name:'MP4 डाउनलोड करें'})).toBeVisible({timeout:135000});
+  await localized.getByRole('button',{name:'चलाने के लिए वीडियो लोड करें'}).click();
+  const video=page.locator('video.video-playback');
+  await expect(video).toBeVisible();
+  await expect.poll(()=>video.evaluate((element:HTMLVideoElement)=>element.videoWidth),{timeout:15000}).toBe(1080);
+  expect(await video.evaluate((element:HTMLVideoElement)=>element.videoHeight)).toBe(1920);
+  expect(await video.evaluate((element:HTMLVideoElement)=>element.duration)).toBeGreaterThan(18);
+  await video.evaluate(async element=>{const media=element as HTMLVideoElement; media.muted=true; await media.play();});
+  await expect.poll(()=>video.evaluate((element:HTMLVideoElement)=>element.currentTime)).toBeGreaterThan(0);
+  await video.evaluate(element=>(element as HTMLVideoElement).pause());
+  await page.setViewportSize({width:360,height:850});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  const downloading=page.waitForEvent('download');
+  await localized.getByRole('button',{name:'MP4 डाउनलोड करें'}).click();
+  expect((await downloading).suggestedFilename()).toBe('invitemagic-video.mp4');
+
+  const {accessToken}=await (await request.post('/api/v1/auth/login',{
+    data:{login:CEREMONY_TEST_LOGIN,password:CEREMONY_TEST_PASSWORD},
+  })).json() as {accessToken:string};
+  const headers={Authorization:`Bearer ${accessToken}`};
+  expect((await request.get(`${base}/${id}/content`,{headers:{Range:'bytes=0-9'}})).status()).toBe(401);
+  const range=await request.get(`${base}/${id}/content`,{headers:{...headers,Range:'bytes=0-9'}});
+  expect(range.status()).toBe(206);
+  expect((await range.body()).length).toBe(10);
+  expect((await request.head(`${base}/${id}/content`,{headers})).status()).toBe(200);
+
+  await page.getByRole('region',{name:'सिनेमाई पूर्वावलोकन'}).getByRole('button',{name:'स्टोरीबोर्ड बनाएँ'}).click();
+  await page.getByRole('button',{name:'वीडियो तैयार करें',exact:true}).click();
+  await localized.getByRole('button',{name:'वीडियो रद्द करें'}).click();
+  await expect(localized.getByText('रद्द',{exact:true})).toBeVisible({timeout:25000});
 });

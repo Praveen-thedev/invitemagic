@@ -3,6 +3,7 @@ package com.invitemagic.cinematic;
 import com.invitemagic.auth.CurrentCustomer;
 import com.invitemagic.invitation.InvitationRepository;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -34,14 +35,19 @@ class VideoAdmission {
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     Job submit(long invitation,String key,Submit raw) {
+        return submitWithSnapshot(invitation,key,()->raw);
+    }
+
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
+    Job submitWithSnapshot(long invitation,String key,Supplier<Submit> input) {
         if(key==null || !key.matches("[A-Za-z0-9._-]{1,100}")) {
             throw error(HttpStatus.BAD_REQUEST,"Invalid video idempotency key");
         }
-        var request=codec.normalize(raw);
-        String hash=codec.requestHash(request);
         // The locking read precedes the first consistent read used by the admission counts.
         jobs.lockAdmission();
         long customer=owner(invitation);
+        var request=codec.normalize(input.get());
+        String hash=codec.requestHash(request);
         var existing=jobs.existing(invitation,customer,key);
         if(existing.isPresent()) {
             var prior=existing.get();

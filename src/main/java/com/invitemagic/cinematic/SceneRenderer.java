@@ -39,6 +39,27 @@ final class SceneRenderer {
                 1080,1920,2_073_600,8*1024*1024,4);
     }
 
+    void validateStudioLayout(SceneResolver.Plan plan,String locale) {
+        if(!capacity.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "Cinematic preview capacity reached; retry shortly");
+        try {
+            for(var scene:plan.scenes()) {
+                try {
+                    for(var box:scene.definition().textSlots()) {
+                        String text=scene.text().get(box.slot());
+                        if(text!=null) CinematicText.paths(text,Locale.forLanguageTag(locale),box.y(),box.width(),
+                                box.height(),box.fontSize(),box.minFontSize(),box.lines());
+                    }
+                } catch(CinematicText.Overflow e) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Scene text is too long: "+scene.manifest().sceneKey());
+                }
+            }
+        } finally {
+            capacity.release();
+        }
+    }
+
     private byte[] render(CinematicTemplateRegistry.Registered template,String asset,CinematicTemplate.SceneDefinition definition,
             java.util.Map<CinematicTemplate.Slot,String> textSlots,String locale,int width,int height,
             int pixels,int maxBytes,int weight) {

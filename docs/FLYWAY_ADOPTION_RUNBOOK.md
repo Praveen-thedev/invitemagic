@@ -48,7 +48,7 @@ flyway -ignoreMigrationPatterns= -validateMigrationNaming=true migrate
 flyway -ignoreMigrationPatterns= validate
 ```
 
-Fresh migrations execute V001 through V006 without any baseline action. Review a separate reference-data step for active templates matching installed assets. No production template records are created by schema migration. Start the app with Flyway disabled and Hibernate validation, then perform authorized feature checks. A second migrate must be a no-op.
+Fresh migrations execute V001 through V007 without any baseline action. Review a separate reference-data step for active templates matching installed assets. No production template records are created by schema migration. Start the app with Flyway disabled and Hibernate validation, then perform authorized feature checks. A second migrate must be a no-op.
 
 ## Existing deployment — explicit adoption after approval
 
@@ -61,16 +61,16 @@ flyway -ignoreMigrationPatterns= -validateMigrationNaming=true migrate
 flyway -ignoreMigrationPatterns= validate
 # Alternative ONLY for a verified V011 structure:
 # flyway -baselineVersion=1 -baselineDescription="Verified V011 adoption" baseline
-# flyway -ignoreMigrationPatterns= migrate  # applies V002 storage, V003 invitation language, V004 messages V005 ceremonies and V006 video
+# flyway -ignoreMigrationPatterns= migrate  # applies V002 storage, V003 invitation language, V004 messages, V005 ceremonies, V006 video and V007 Studio drafts
 ```
 
-Confirm `flyway_schema_history`: one successful BASELINE marker at the approved version, and successful SQL rows for migrations after it. Fresh databases have successful SQL rows for 001 through 006 with checksums. A database tracked at V003 applies V004 through V006. A database tracked at V004 applies V005 and V006. A database tracked at V005 applies only V006. V003 gives existing invitation rows the English default while retaining their asset references. V004 creates an empty invitation message table and preserves invitation rows and asset references. V005 adds a default-zero schedule version to each wedding and creates an empty ceremony table. Before resuming writes on a V004 upgrade, confirm every existing wedding has schedule version zero, the ceremony table is empty, and representative invitations, messages and asset references match the checkpoint. `flyway info` and `validate` must agree. Recheck structure and record counts/relationships/asset references. Startup must pass Hibernate validation. Review existing auth ownership, creation/idempotency, edit, sharing, RSVP, guest and owned ceremony flows on the restored copy before rollout.
+Confirm `flyway_schema_history`: one successful BASELINE marker at the approved version, and successful SQL rows for migrations after it. Fresh databases have successful SQL rows for 001 through 007 with checksums. A database tracked at V003 applies V004 through V007. A database tracked at V004 applies V005 through V007. A database tracked at V005 applies V006 and V007. V003 gives existing invitation rows the English default while retaining their asset references. V004 creates an empty invitation message table and preserves invitation rows and asset references. V005 adds a default-zero schedule version to each wedding and creates an empty ceremony table. Before resuming writes on a V004 upgrade, confirm every existing wedding has schedule version zero, the ceremony table is empty, and representative invitations, messages and asset references match the checkpoint. `flyway info` and `validate` must agree. Recheck structure and record counts/relationships/asset references. Startup must pass Hibernate validation. Review existing auth ownership, creation/idempotency, edit, sharing, RSVP, guest and owned ceremony flows on the restored copy before rollout.
 
 Never run both alternative baseline sequences. A nonempty unbaselined schema must fail migrate; do not bypass the failure with baseline-on-migrate. Do not enable a shared profile that points normal tests at development.
 
 ## Failure, drift and forward fixes
 
-- Modified/missing/duplicate/failed migrations: stop deployment, preserve history and logs, compare the release artifact with approved checksums. Restore accidentally changed migration files from their released artifact; genuine changes belong in a new migration after V006. Do not edit applied scripts, clear history, turn off validation or run automatic repair.
+- Modified/missing/duplicate/failed migrations: stop deployment, preserve history and logs, compare the release artifact with approved checksums. Restore accidentally changed migration files from their released artifact; genuine changes belong in a new migration after V007. Do not edit applied scripts, clear history, turn off validation or run automatic repair.
 - Structural drift despite valid history: stop; Flyway checksum validation does not compare every live table definition. Use the strict structure inventory plus Hibernate/constraint tests and DBA review.
 - Partial MySQL DDL: DDL may commit even if the migration subsequently fails. The negative test deliberately leaves a partial table plus failed history in a throwaway schema. On persistent data, stop traffic/migration retries, snapshot the damaged state, inspect every statement, and choose approved backup restoration or a DBA-reviewed forward recovery. Any necessary manual reconciliation/history repair requires a separate explicit approval; never use repair to conceal unknown structure.
 - V005 recovery. If migration stops after adding the schedule version, capture the `wedding_events` column definition, `wedding_ceremonies` definition and Flyway history. Rehearse completing the missing DDL or restoring the matched checkpoint on an isolated copy, then validate the full V005 schema and history before bringing writers back.
@@ -95,3 +95,5 @@ if ($schemaTestUrl -notmatch '^jdbc:mysql://127\.0\.0\.1:13307/invite_task5_fres
 The root/empty-password pair above is exclusively the isolated loopback test server, not a deployment credential recommendation. Each DDL-capable test independently rechecks the server identity. The temporary server was stopped after verification; restart only the verified disposable datadir to rerun these commands.
 
 DBA/deployer owns target approval, backup/drift sign-off and one-time adoption. CI owns repeatable migration evidence. Application runtime retains `ddl-auto=validate` and no automatic repair/clean/baseline behavior. Migration files become immutable after release.
+
+For a tracked V006 release, apply V007 to a restored disposable copy first. V007 creates the Studio draft and operation table. Confirm it is initially empty and validate the original invitation, generation, ceremony, message and video tables against the checkpoint.

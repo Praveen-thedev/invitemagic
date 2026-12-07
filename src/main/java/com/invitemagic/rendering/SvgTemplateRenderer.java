@@ -102,6 +102,15 @@ public class SvgTemplateRenderer {
         return validatedResources.computeIfAbsent(templateCode, this::validateResource);
     }
 
+    public String studioRevision(String code) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(loadTemplate(code).getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Template revision unavailable",e);
+        }
+    }
+
     private boolean validateResource(String templateCode) {
         String path = TEMPLATE_RESOURCES.get(templateCode);
         if (!new ClassPathResource(path).exists()) return false;

@@ -5,7 +5,7 @@ import {Alert,Empty,Field,Input,Loading,Notice,useAction} from '../../components
 import {useLocale,type MessageKey} from '../../i18n/locale';
 import type {Ceremony,CeremonyFields,CeremonySchedule as Schedule,CeremonyType} from '../../types/api';
 
-const types: CeremonyType[] = ['ENGAGEMENT','MEHENDI','HALDI','TILAK','SANGEET','WEDDING','RECEPTION','CUSTOM'];
+export const ceremonyTypes: CeremonyType[] = ['ENGAGEMENT','MEHENDI','HALDI','TILAK','SANGEET','WEDDING','RECEPTION','CUSTOM'];
 const limit = 30;
 const textFields = [
   ['title','ceremony.title',150],
@@ -192,7 +192,7 @@ export function CeremonySchedule({id,eventId}:{id:string;eventId:number}) {
         <legend>{t(draft.row?'ceremony.edit':'ceremony.add')}</legend>
         <Field label={t('ceremony.type')}>
           <select value={draft.fields.ceremonyType} onChange={event=>change('ceremonyType',event.target.value as CeremonyType)}>
-            {types.map(type=><option key={type} value={type}>{t(`ceremony.${type}`)}</option>)}
+            {ceremonyTypes.map(type=><option key={type} value={type}>{t(`ceremony.${type}`)}</option>)}
           </select>
         </Field>
         <Input label={t('ceremony.title')} required value={draft.fields.title} onChange={event=>change('title',event.target.value)}/>

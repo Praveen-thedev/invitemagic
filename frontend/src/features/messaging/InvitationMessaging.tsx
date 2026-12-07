@@ -6,7 +6,7 @@ import {translate,useLocale,type MessageKey} from '../../i18n/locale';
 import type {MessageLanguage,MessageTone,SavedMessage} from '../../types/api';
 
 const languages: MessageLanguage[] = ['en','hi','hi-Latn'];
-const tones: Record<MessageTone,MessageKey> = {
+export const messageTones: Record<MessageTone,MessageKey> = {
   ROMANTIC:'messaging.romantic', ROYAL:'messaging.royal',
   TRADITIONAL:'messaging.traditional', SIMPLE:'messaging.simple',
 };
@@ -96,7 +96,7 @@ export function InvitationMessaging({id,cardLanguage='en'}:{id:string;cardLangua
           <Field label={t('messaging.tone')}>
             <select aria-label={t('messaging.tone')} value={draft.tone}
               onChange={event=>change({tone:event.target.value as MessageTone})}>
-              {(Object.keys(tones) as MessageTone[]).map(tone=><option key={tone} value={tone}>{t(tones[tone])}</option>)}
+              {(Object.keys(messageTones) as MessageTone[]).map(tone=><option key={tone} value={tone}>{t(messageTones[tone])}</option>)}
             </select>
           </Field>
           <Field label={t('messaging.story')}>

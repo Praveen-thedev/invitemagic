@@ -13,7 +13,7 @@ export function InvitationList({dashboard=false}:{dashboard?:boolean}){
   const {language,t}=useLocale();
   const [page,setPage]=useState(0),[filter,setFilter]=useState('');const query=useQuery({queryKey:['invitations',page],queryFn:()=>api.invitations(page)});
   const profile=useQuery({queryKey:['me'],queryFn:api.me,enabled:dashboard});
-  return <><Heading eyebrow={dashboard?t("ui.yourCelebrationAtAGlance"):t("ui.yourCollection")} title={dashboard?t('dashboard.welcome',{suffix:profile.data?', '+profile.data.displayName:''}):t("ui.yourInvitations")}><Link className="button" to="/invitations/new">{t("ui.createAnInvitation")}{" "}<span aria-hidden="true">＋</span></Link></Heading>
+  return <><Heading eyebrow={dashboard?t("ui.yourCelebrationAtAGlance"):t("ui.yourCollection")} title={dashboard?t('dashboard.welcome',{suffix:profile.data?', '+profile.data.displayName:''}):t("ui.yourInvitations")}><Link className="button" to={dashboard?"/invitations/new":"/invitations/new/studio"}>{t("ui.createAnInvitation")}{" "}<span aria-hidden="true">＋</span></Link></Heading>
     {dashboard&&<div className="dashboard-banner"><div><p className="eyebrow">{t("ui.everyDetailTogether")}</p><h2>{t("ui.aLittlePlanning")}<br/>{t("ui.aLotToLookForwardTo")}</h2><p>{t("ui.openAnInvitationToManageItsGuestList")}</p></div><div className="stat"><strong>{query.data?.totalElements??'—'}</strong><span>{t("ui.yourInvitations")}</span></div></div>}
     {dashboard&&query.data?.content[0]&&<DashboardOverview id={String(query.data.content[0].id)}/>}
     {!dashboard&&<Input label={t("ui.searchThisPage")} type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder={t("ui.designNameOrInvitationNumber")}/>}

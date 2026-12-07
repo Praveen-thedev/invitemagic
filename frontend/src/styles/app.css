@@ -37,3 +37,30 @@
 .video-job-summary time{font-size:.85rem;color:var(--muted)}
 .video-history progress{width:100%;margin-bottom:.5rem;accent-color:var(--green)}
 .video-playback{display:block;width:min(100%,22rem);aspect-ratio:9/16;background:#101522;margin:.6rem auto}
+
+.studio-entry{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;background:#f2ebdf}
+.studio-stepper{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.45rem;margin-bottom:1.35rem}
+.studio-stepper a{display:flex;gap:.6rem;align-items:center;min-height:3rem;padding:.5rem .75rem;border:1px solid var(--line);border-radius:5px;text-decoration:none;overflow-wrap:anywhere}
+.studio-stepper a span{flex:none;display:grid;place-items:center;width:1.65rem;height:1.65rem;border:1px solid currentColor;border-radius:50%;font-size:.8rem}
+.studio-stepper a[aria-current=step]{background:var(--green);border-color:var(--green);color:white}
+.studio-stepper a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.studio-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:2rem;align-items:start}
+.studio-step-heading{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:1rem}
+.studio-step-heading h2{margin:0}
+.studio-step-heading span{font-size:.85rem}
+.studio-formats,.studio-event{border:1px solid var(--line);border-radius:5px;padding:.75rem;margin:0 0 1.25rem}
+.studio-formats label{display:flex;gap:.7rem;align-items:flex-start;padding:.65rem;border-radius:4px}
+.studio-formats label:has(input:checked){background:var(--cream)}
+.studio-formats label:has(input:disabled){color:#686454}
+.studio-formats small{display:block}
+.studio-step-fields{border:0;padding:0;margin:0;min-width:0}
+.studio-card-sample,.studio-previews{max-width:23rem;width:100%;margin-inline:auto}
+.studio-previews .image-frame{margin-bottom:1rem}
+.studio-footer{border-top:1px solid var(--line);padding-top:1rem;margin-top:1.5rem}
+.studio-review dt{font-weight:700}
+.studio-review dd{margin:0 0 .6rem;overflow-wrap:anywhere}
+.studio-caption{white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-drafts{list-style:none;padding:0;display:grid;gap:.65rem}
+.studio-drafts li{display:flex;flex-wrap:wrap;align-items:center;gap:1rem}
+.studio-drafts li span{margin-right:auto}
+@media(max-width:760px){.studio-layout{grid-template-columns:minmax(0,1fr);gap:1rem}.studio-entry{display:block}.studio-stepper{grid-template-columns:repeat(auto-fit,minmax(9rem,1fr))}.studio-stepper a{font-size:.85rem}}

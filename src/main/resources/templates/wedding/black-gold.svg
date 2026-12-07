@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+<defs><linearGradient id="paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#19191D"/><stop offset="1" stop-color="#101015"/></linearGradient></defs><rect x="0" y="0" width="1080" height="1350" rx="0" fill="url(#paper)" stroke="none" stroke-width="1"/><path d="M62 114L114 62H966L1018 114V1236L966 1288H114L62 1236Z" fill="none" stroke="#C6A15B" stroke-width="3.4" opacity="0.81" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 131L131 78H949L1002 131V1219L949 1272H131L78 1219Z" fill="none" stroke="#C6A15B" stroke-width="1.5" opacity="0.81" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94 148L148 94H932L986 148V1202L932 1256H148L94 1202Z" fill="none" stroke="#C6A15B" stroke-width="1.5" opacity="0.81" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(540 158)"><path d="M0 0L79 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L77 -15" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L73 -30" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L66 -44" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L56 -56" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L44 -66" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L30 -73" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L15 -77" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L0 -79" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-15 -77" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-30 -73" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-44 -66" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-56 -56" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-66 -44" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-73 -30" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-77 -15" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-79 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/><path d="M-79 0A79 79 0 0 1 79 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="1" stroke-linecap="round" stroke-linejoin="round"/></g><g transform="translate(540 1237) rotate(180)"><path d="M0 0L106 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L104 -21" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L98 -41" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L88 -59" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L75 -75" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L59 -88" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L41 -98" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L21 -104" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L0 -106" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-21 -104" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-41 -98" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-59 -88" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-75 -75" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-88 -59" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-98 -41" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-104 -21" fill="none" stroke="#C6A15B" stroke-width="1.2" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0 0L-106 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="0.77" stroke-linecap="round" stroke-linejoin="round"/><path d="M-106 0A106 106 0 0 1 106 0" fill="none" stroke="#C6A15B" stroke-width="3" opacity="1" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M124 653l22 22l-22 22l-22 -22Z" fill="#C6A15B"/><path d="M956 653l22 22l-22 22l-22 -22Z" fill="#C6A15B"/><text x="540" y="275" data-top="242" data-height="66" data-width="520" data-min="24" data-lines="2" font-size="31" fill="#F4E9D4">{{CARD_FAMILY}}</text>
+<text x="540" y="368" data-top="324" data-height="88" data-width="742" data-min="33" data-lines="2" font-size="52" fill="#F4E9D4">{{CARD_TITLE}}</text>
+<text x="540" y="513" data-top="443" data-height="140" data-width="742" data-min="33" data-lines="3" font-size="79" fill="#F4E9D4">{{BRIDE_NAME}}</text>
+<text x="540" y="614" data-top="587" data-height="54" data-width="742" data-min="25" data-lines="1" font-size="32" fill="#F4E9D4">{{CARD_AND}}</text>
+<text x="540" y="721.5" data-top="651" data-height="141" data-width="742" data-min="33" data-lines="3" font-size="79" fill="#F4E9D4">{{GROOM_NAME}}</text>
+<text x="540" y="847" data-top="810" data-height="74" data-width="742" data-min="21" data-lines="2" font-size="27" fill="#F4E9D4">{{CARD_INVITE}}</text>
+<text x="540" y="940.5" data-top="903" data-height="75" data-width="742" data-min="25" data-lines="2" font-size="41" fill="#F4E9D4">{{WEDDING_DATE}}</text>
+<text x="540" y="1061.5" data-top="993" data-height="137" data-width="742" data-min="22" data-lines="4" font-size="34" fill="#F4E9D4">{{VENUE}}</text>
+</svg>

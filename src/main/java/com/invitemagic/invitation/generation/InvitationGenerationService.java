@@ -53,6 +53,7 @@ public class InvitationGenerationService {
         try {
             // Availability may transcode a sample once. It must occur outside transaction A.
             Long template=templates.requireAvailableActiveTemplate(data.code()).getId();
+            renderer.preflightLayout(data.renderEvent(),data.code(),data.language());
             GenerationTransactions.Claim reservation=null;
             for (int attempt=0;attempt<3;attempt++) {
                 try { reservation=transactions.claim(customer,keyHash,fingerprint,data,template); break; }

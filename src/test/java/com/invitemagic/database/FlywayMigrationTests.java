@@ -25,6 +25,29 @@ class FlywayMigrationTests {
     }
     private SortedMap<String,String> snapshot(String url)throws Exception{try(var c=open(url)){return SchemaInventory.snapshot(c);}}
     private String fresh()throws Exception{String url=DisposableMysql.create("fresh");assertEquals(7,flyway(url).migrate().migrationsExecuted);return url;}
+
+    @Test void premiumReferenceInstallPreservesExistingRowsAndInactiveChoices() throws Exception {
+        String url=fresh();
+        var reference=Path.of("src/main/resources/db/reference/premium-template-collection.sql");
+        sql(url,"INSERT INTO templates(template_code,template_name,active) VALUES('ROYAL_GOLD','Historic Royal Gold',FALSE)");
+        script(url,reference);
+        sql(url,"UPDATE templates SET active=FALSE,template_name='Local Floral' WHERE template_code='FLORAL_ROMANCE_CARD'");
+        script(url,reference);
+        try(var connection=open(url);var query=connection.createStatement();
+            var result=query.executeQuery("SELECT template_code,template_name,active FROM templates ORDER BY template_code")) {
+            var codes=new ArrayList<String>();
+            while(result.next()) {
+                String code=result.getString(1);
+                codes.add(code);
+                if(code.equals("ROYAL_GOLD")||code.equals("FLORAL_ROMANCE_CARD")) assertFalse(result.getBoolean(3));
+                if(code.equals("FLORAL_ROMANCE_CARD")) assertEquals("Local Floral",result.getString(2));
+                if(code.equals("ROYAL_GOLD")) assertEquals("Historic Royal Gold",result.getString(2));
+            }
+            assertEquals(List.of("BLACK_GOLD_CARD","DIVINE_HERITAGE_CARD","FLORAL_ROMANCE_CARD",
+                    "MODERN_ELEGANCE_CARD","ROYAL_GOLD","ROYAL_PALACE_CARD"),codes);
+        }
+        flyway(url).validate();
+    }
     private String manual()throws Exception{
         String url=DisposableMysql.create("legacy");String base=Files.readString(Path.of("src/main/resources/db/mysql-queries.sql"));base=base.substring(base.indexOf("CREATE TABLE customers"));
         for(String command:base.split(";"))if(!command.isBlank())sql(url,command);

@@ -2,7 +2,11 @@ import type {Language} from '../i18n/locale';
 
 export interface Profile {id:number;displayName:string;role:string}
 export interface Token {accessToken:string;tokenType:string;expiresIn:number}
-export interface Template {id:number;templateCode:string;templateName:string;category:string|null;previewUrl:string}
+export interface TemplateFamily {
+  cardCode:string;cinematicCode:string;cinematicVersion:number;category:string;art:string;
+  names:Record<'en'|'hi',string>;description:Record<'en'|'hi',string>;
+}
+export interface Template {id:number;templateCode:string;templateName:string;category:string|null;previewUrl:string;family?:TemplateFamily|null}
 export interface Page<T> {content:T[];number:number;size:number;totalElements:number;totalPages:number}
 export interface Invitation {language?:Language;id:number;eventId:number;templateCode:string;templateName:string;status:string;imageUrl:string|null;pdfUrl:string|null;createdAt:string|null}
 export interface Wedding {language?:Language;brideName:string;groomName:string;weddingDate:string;venue:string;city:string;templateCode:string}

@@ -32,7 +32,8 @@ public class TemplateController {
             produces = MediaType.IMAGE_PNG_VALUE
     )
     public ResponseEntity<byte[]> preview(
-            @PathVariable String templateCode, @RequestParam(required = false) String language) {
+            @PathVariable String templateCode, @RequestParam(required = false) String language,
+            @RequestParam(required = false) String size) {
         CardLanguage cardLanguage;
         try {
             cardLanguage = CardLanguage.from(language);
@@ -40,7 +41,9 @@ public class TemplateController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported invitation language");
         }
 
-        byte[] image = cardLanguage == CardLanguage.EN ? previewService.generatePreview(templateCode)
+        if(size!=null&&!"thumbnail".equals(size)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported preview size");
+        byte[] image = size!=null ? previewService.collectionThumbnail(templateCode,cardLanguage)
+                : cardLanguage == CardLanguage.EN ? previewService.generatePreview(templateCode)
                 : previewService.generatePreview(templateCode, cardLanguage);
 
         return ResponseEntity.ok()

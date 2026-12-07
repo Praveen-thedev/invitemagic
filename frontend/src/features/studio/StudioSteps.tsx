@@ -1,11 +1,12 @@
 import {useQuery} from '@tanstack/react-query';
 import {api} from '../../api/client';
 import {Alert,Field,Image,Input,Loading,today} from '../../components/UI';
-import {previewPath,templateName,useLocale} from '../../i18n/locale';
+import {previewPath,useLocale} from '../../i18n/locale';
 import {ceremonyTypes} from '../ceremonies/CeremonySchedule';
 import {messageTones} from '../messaging/InvitationMessaging';
 import type {MessageTone} from '../../types/api';
 import {studioApi,type DraftEvent,type Payload} from './studioApi';
+import {designName,FamilyMeta,FamilyThumbnail,useFamilyFilter} from '../templates/FamilyCatalog';
 
 export type StudioFields={value:Payload;onChange:(next:Payload)=>void};
 const nullable=(value:string)=>value||null;
@@ -15,8 +16,16 @@ export function DesignStep({value,onChange}:StudioFields){
   const capabilities=useQuery({queryKey:['studio-capabilities'],queryFn:({signal})=>studioApi.capabilities(signal)});
   const cards=useQuery({queryKey:['templates'],queryFn:api.templates});
   const movies=useQuery({queryKey:['cinematic-templates'],queryFn:({signal})=>api.cinematicTemplates(signal),enabled:value.format==='BOTH'});
+  const filtered=useFamilyFilter(cards.data??[]);
   const selected=cards.data?.find(item=>item.templateCode===value.cardTemplate);
-  return <div className="studio-layout">
+  const chooseCard=(code:string)=>{
+    const family=cards.data?.find(card=>card.templateCode===code)?.family;
+    onChange({...value,cardTemplate:nullable(code),...(family?{
+      videoTemplate:family.cinematicCode,videoVersion:family.cinematicVersion,
+    }:{})});
+  };
+  return <>
+  <div className="studio-layout">
     <div>
       <fieldset className="studio-formats"><legend>{t('studio.output')}</legend>
         {(['CARD','BOTH','VIDEO'] as const).map(format=><label key={format}>
@@ -29,9 +38,9 @@ export function DesignStep({value,onChange}:StudioFields){
       {(cards.isPending||capabilities.isPending)&&<Loading/>}
       {value.format==='BOTH'&&capabilities.data&&!capabilities.data.rendererAvailable&&<p className="notice">{t('studio.videoUnavailable')}</p>}
       <Field label={t('invitation.create.design')}>
-        <select required value={value.cardTemplate??''} onChange={e=>onChange({...value,cardTemplate:nullable(e.target.value)})}>
+        <select required value={value.cardTemplate??''} onChange={e=>chooseCard(e.target.value)}>
           <option value="" disabled>{t('ui.chooseADesign')}</option>
-          {cards.data?.map(card=><option key={card.id} value={card.templateCode}>{templateName(card.templateCode,card.templateName,language)}</option>)}
+          {cards.data?.map(card=><option key={card.id} value={card.templateCode}>{designName(card,language)}</option>)}
         </select>
       </Field>
       {value.format==='BOTH'&&<Field label={t('cinematic.template')}>
@@ -46,8 +55,22 @@ export function DesignStep({value,onChange}:StudioFields){
       </Field>}
     </div>
     {selected&&<aside className="studio-card-sample"><Image path={previewPath(selected.previewUrl,value.cardLanguage)}
-      alt={templateName(selected.templateCode,selected.templateName,language)}/></aside>}
-  </div>;
+      alt={designName(selected,language)}/></aside>}
+  </div>
+  {cards.data&&<section className="studio-family-picker" aria-label={t('collection.browse')}>
+    {filtered.controls}
+    {!filtered.visible.length&&<p role="status">{t('collection.empty')}</p>}
+    <div className="studio-family-grid">
+      {filtered.visible.map(design=><button type="button" key={design.id} aria-pressed={value.cardTemplate===design.templateCode}
+        onClick={()=>chooseCard(design.templateCode)}>
+        <FamilyThumbnail design={design}/>
+        <strong>{designName(design,language)}</strong>
+        <FamilyMeta design={design} rendererAvailable={capabilities.data?.rendererAvailable}/>
+        {design.family&&<small>{design.family.description[language]}</small>}
+      </button>)}
+    </div>
+  </section>}
+  </>;
 }
 
 export function CoupleStep({value,onChange}:StudioFields){

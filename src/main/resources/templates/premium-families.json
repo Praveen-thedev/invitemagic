@@ -1,0 +1,27 @@
+[
+  {
+    "cardCode":"ROYAL_PALACE_CARD","cinematicCode":"ROYAL_PALACE_01","cinematicVersion":1,"category":"PALACE",
+    "art":"royal-palace","names":{"en":"Royal Palace","hi":"शाही महल"},
+    "description":{"en":"Antique-gold arches in a midnight palace.","hi":"नीली रात में सुनहरी मेहराबों वाला शाही महल।"}
+  },
+  {
+    "cardCode":"FLORAL_ROMANCE_CARD","cinematicCode":"FLORAL_ROMANCE_01","cinematicVersion":1,"category":"BOTANICAL",
+    "art":"floral-romance","names":{"en":"Floral Romance","hi":"फूलों का प्रेम"},
+    "description":{"en":"Blush garden roses and hand-drawn foliage on warm ivory.","hi":"गर्म हाथीदाँती पृष्ठभूमि पर गुलाबी गुलाब और कोमल पत्तियाँ।"}
+  },
+  {
+    "cardCode":"DIVINE_HERITAGE_CARD","cinematicCode":"DIVINE_HERITAGE_01","cinematicVersion":1,"category":"HERITAGE",
+    "art":"divine-heritage","names":{"en":"Divine Heritage","hi":"दिव्य विरासत"},
+    "description":{"en":"A carved pavilion, warm brass lamps and leafy greens.","hi":"नक्काशीदार मंडप, पीतल के दीप और हरी पत्तियाँ।"}
+  },
+  {
+    "cardCode":"BLACK_GOLD_CARD","cinematicCode":"BLACK_GOLD_01","cinematicVersion":1,"category":"ART_DECO",
+    "art":"black-gold","names":{"en":"Black & Gold","hi":"श्याम और स्वर्ण"},
+    "description":{"en":"Champagne-gold geometry on a midnight charcoal field.","hi":"गहरे चारकोल रंग पर सुनहरी ज्यामितीय रेखाएँ।"}
+  },
+  {
+    "cardCode":"MODERN_ELEGANCE_CARD","cinematicCode":"MODERN_ELEGANCE_01","cinematicVersion":1,"category":"EDITORIAL",
+    "art":"modern-elegance","names":{"en":"Modern Elegance","hi":"आधुनिक सादगी"},
+    "description":{"en":"Airy ivory, fine editorial rules and a sage sprig.","hi":"हल्की हाथीदाँती छटा, महीन रेखाएँ और हरी टहनी।"}
+  }
+]

@@ -1,0 +1,364 @@
+{
+  "templateCode": "BLACK_GOLD_01",
+  "templateVersion": 1,
+  "schemaVersion": 1,
+  "displayNames": {
+    "en": "Black & Gold",
+    "hi": "श्याम और स्वर्ण"
+  },
+  "canvas": {
+    "width": 576,
+    "height": 1024
+  },
+  "scenes": [
+    {
+      "key": "opening",
+      "kind": "OPENING",
+      "durationMs": 4000,
+      "layoutAssetId": "opening",
+      "textSlots": [
+        {
+          "slot": "MONOGRAM",
+          "y": 568,
+          "width": 705,
+          "height": 222,
+          "fontSize": 112,
+          "minFontSize": 55,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "KICKER",
+          "y": 817,
+          "width": 748,
+          "height": 76,
+          "fontSize": 42,
+          "minFontSize": 28,
+          "lines": 2,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "TITLE",
+          "y": 932,
+          "width": 760,
+          "height": 208,
+          "fontSize": 83,
+          "minFontSize": 38,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 500
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "couple",
+      "kind": "COUPLE_REVEAL",
+      "durationMs": 6000,
+      "layoutAssetId": "couple",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 526,
+          "width": 744,
+          "height": 94,
+          "fontSize": 42,
+          "minFontSize": 26,
+          "lines": 2,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "BRIDE",
+          "y": 661,
+          "width": 760,
+          "height": 239,
+          "fontSize": 100,
+          "minFontSize": 37,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "CONNECTOR",
+          "y": 910,
+          "width": 708,
+          "height": 67,
+          "fontSize": 45,
+          "minFontSize": 29,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "GROOM",
+          "y": 984,
+          "width": 760,
+          "height": 239,
+          "fontSize": 100,
+          "minFontSize": 37,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 500
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "ceremony",
+      "kind": "CEREMONY",
+      "durationMs": 5000,
+      "layoutAssetId": "ceremony",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 567,
+          "width": 710,
+          "height": 70,
+          "fontSize": 41,
+          "minFontSize": 27,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "TITLE",
+          "y": 680,
+          "width": 750,
+          "height": 184,
+          "fontSize": 79,
+          "minFontSize": 36,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "DATE",
+          "y": 908,
+          "width": 730,
+          "height": 94,
+          "fontSize": 50,
+          "minFontSize": 29,
+          "lines": 2,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "TIME",
+          "y": 1012,
+          "width": 715,
+          "height": 72,
+          "fontSize": 41,
+          "minFontSize": 28,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "VENUE",
+          "y": 1094,
+          "width": 740,
+          "height": 200,
+          "fontSize": 48,
+          "minFontSize": 27,
+          "lines": 4,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "CITY",
+          "y": 1302,
+          "width": 735,
+          "height": 112,
+          "fontSize": 40,
+          "minFontSize": 25,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 500
+      },
+      "motion": "SLOW_PAN"
+    },
+    {
+      "key": "primary",
+      "kind": "PRIMARY_WEDDING",
+      "durationMs": 6000,
+      "layoutAssetId": "primary",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 567,
+          "width": 710,
+          "height": 70,
+          "fontSize": 41,
+          "minFontSize": 27,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "TITLE",
+          "y": 680,
+          "width": 750,
+          "height": 184,
+          "fontSize": 79,
+          "minFontSize": 36,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "DATE",
+          "y": 908,
+          "width": 730,
+          "height": 94,
+          "fontSize": 50,
+          "minFontSize": 29,
+          "lines": 2,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "TIME",
+          "y": 1012,
+          "width": 715,
+          "height": 72,
+          "fontSize": 41,
+          "minFontSize": 28,
+          "lines": 1,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "VENUE",
+          "y": 1094,
+          "width": 740,
+          "height": 200,
+          "fontSize": 48,
+          "minFontSize": 27,
+          "lines": 4,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "CITY",
+          "y": 1302,
+          "width": 735,
+          "height": 112,
+          "fontSize": 40,
+          "minFontSize": 25,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        }
+      ],
+      "transitionOut": {
+        "type": "CROSSFADE",
+        "durationMs": 500
+      },
+      "motion": "SLOW_ZOOM_IN"
+    },
+    {
+      "key": "closing",
+      "kind": "CLOSING",
+      "durationMs": 4000,
+      "layoutAssetId": "closing",
+      "textSlots": [
+        {
+          "slot": "KICKER",
+          "y": 570,
+          "width": 745,
+          "height": 105,
+          "fontSize": 45,
+          "minFontSize": 28,
+          "lines": 2,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "CLOSING",
+          "y": 727,
+          "width": 748,
+          "height": 320,
+          "fontSize": 74,
+          "minFontSize": 32,
+          "lines": 5,
+          "fill": "#F4E9D4"
+        },
+        {
+          "slot": "HASHTAG",
+          "y": 1090,
+          "width": 743,
+          "height": 184,
+          "fontSize": 43,
+          "minFontSize": 27,
+          "lines": 3,
+          "fill": "#F4E9D4"
+        }
+      ],
+      "transitionOut": {
+        "type": "CUT",
+        "durationMs": 0
+      },
+      "motion": "NONE"
+    }
+  ],
+  "assets": {
+    "opening": {
+      "path": "scenes/opening.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "couple": {
+      "path": "scenes/couple.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "ceremony": {
+      "path": "scenes/ceremony.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "primary": {
+      "path": "scenes/primary.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "closing": {
+      "path": "scenes/closing.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "engagement": {
+      "path": "scenes/engagement.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "mehendi": {
+      "path": "scenes/mehendi.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "haldi": {
+      "path": "scenes/haldi.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "tilak": {
+      "path": "scenes/tilak.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "sangeet": {
+      "path": "scenes/sangeet.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "wedding": {
+      "path": "scenes/wedding.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "reception": {
+      "path": "scenes/reception.svg",
+      "mediaType": "image/svg+xml"
+    },
+    "custom": {
+      "path": "scenes/custom.svg",
+      "mediaType": "image/svg+xml"
+    }
+  },
+  "ceremonyLayouts": {
+    "ENGAGEMENT": "engagement",
+    "MEHENDI": "mehendi",
+    "HALDI": "haldi",
+    "TILAK": "tilak",
+    "SANGEET": "sangeet",
+    "WEDDING": "wedding",
+    "RECEPTION": "reception",
+    "CUSTOM": "custom"
+  }
+}

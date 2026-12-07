@@ -35,7 +35,7 @@ class CinematicEngineTests {
 
     @Test void validatesRegistryPathsVocabularyTimingAndLicenses() throws Exception {
         String json = MANIFEST.getContentAsString(StandardCharsets.UTF_8);
-        assertEquals(1,REGISTRY.catalog().size());
+        assertEquals(5,REGISTRY.catalog().size());
         assertEquals("शाही महल",REGISTRY.catalog().getFirst().displayNames().get("hi"));
         assertEquals(7,TEMPLATE.assets().size());
         assertTrue(new ClassPathResource("cinematic/LICENSES.md").exists());

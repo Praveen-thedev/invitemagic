@@ -3,6 +3,10 @@ package com.invitemagic.template;
 import com.invitemagic.rendering.SvgTemplateRenderer;
 import com.invitemagic.rendering.CardLanguage;
 import com.invitemagic.rendering.PreviewPngRenderer;
+import com.invitemagic.cinematic.PremiumFamilies;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
@@ -62,6 +66,21 @@ public class TemplatePreviewService {
     public String studioRevision(String templateCode) {
         String code=templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
         return svgTemplateRenderer.studioRevision(code);
+    }
+
+    public byte[] collectionThumbnail(String templateCode,CardLanguage language) {
+        String code=templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
+        var family=PremiumFamilies.forCard(code);
+        if(family==null) return generatePreview(code,language);
+        String path=PremiumFamilies.thumbnailResource(family,language.code());
+        try(var input=new ClassPathResource(path).getInputStream()) {
+            int maximum=128*1024;
+            byte[] image=input.readNBytes(maximum+1);
+            if(image.length==0 || image.length>maximum) throw new java.io.IOException("Thumbnail outside permitted bounds");
+            return image;
+        } catch(java.io.IOException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Template design is unavailable");
+        }
     }
 
     public byte[] privatePreview(com.invitemagic.invitation.generation.GenerationRequest data) {

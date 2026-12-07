@@ -87,7 +87,8 @@ final class CinematicTemplateRegistry {
 
     List<StoryboardDtos.TemplateSummary> catalog() {
         return templates.values().stream().map(Registered::template)
-                .sorted(Comparator.comparing(CinematicTemplate::templateCode).thenComparingInt(CinematicTemplate::templateVersion))
+                .sorted(Comparator.comparing((CinematicTemplate t)->!t.templateCode().equals("ROYAL_PALACE_01"))
+                        .thenComparing(CinematicTemplate::templateCode).thenComparingInt(CinematicTemplate::templateVersion))
                 .map(t -> new StoryboardDtos.TemplateSummary(t.templateCode(), t.templateVersion(), t.displayNames(),
                         t.canvas(), List.of("en","hi"), true, true, true)).toList();
     }

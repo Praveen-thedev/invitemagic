@@ -1,5 +1,19 @@
 # Cinematic artwork and font licenses
 
+## Premium collection artwork
+
+InviteMagic contributors authored the vector geometry below for this repository in 2026. The SVG files and design generator are licensed under the MIT license included below, which permits commercial use and redistribution with the copyright and license notice. The design generator expands only local geometric primitives. The artwork incorporates no stock illustrations, external photos, or third-party motifs copied from reference art.
+
+| Family | Original artwork | Bundled files |
+| --- | --- | --- |
+| Royal Palace | Midnight companion card with scalloped palace arches | `templates/wedding/royal-palace.svg`. The original `ROYAL_PALACE_01/v1` cinematic files keep their existing attribution and bytes. |
+| Floral Romance | Garden flowers, layered petals and hand-drawn leaves | `templates/wedding/floral-romance.svg`, `cinematic/FLORAL_ROMANCE_01/v1/scenes/` |
+| Divine Heritage | Pavilion silhouette, leafy branches and lamps | `templates/wedding/divine-heritage.svg`, `cinematic/DIVINE_HERITAGE_01/v1/scenes/` |
+| Black & Gold | Stepped frames, radiating fans and geometric medallions | `templates/wedding/black-gold.svg`, `cinematic/BLACK_GOLD_01/v1/scenes/` |
+| Modern Elegance | Asymmetric rules, sage panels and fine foliage | `templates/wedding/modern-elegance.svg`, `cinematic/MODERN_ELEGANCE_01/v1/scenes/` |
+
+The new cards and films use the bundled Lora and Noto Sans Devanagari fonts as described below. The optional sample audio uses the existing CC0-1.0 Palace Dusk track. [Music attribution](music/LICENSES.md)
+
 The ROYAL_PALACE_01 v1 palace, arches, lattice, floral ornaments and frames are original SVG artwork authored for InviteMagic during Task 3. The template manifest and SVG artwork are distributed with InviteMagic under the license below. No imagery from a reference video or external stock artwork was used.
 
 ## Royal Palace artwork and template

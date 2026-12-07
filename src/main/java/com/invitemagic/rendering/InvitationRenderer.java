@@ -40,6 +40,10 @@ public class InvitationRenderer {
 
     public record GeneratedFiles(Path png, Path pdf) {}
 
+    public void preflightLayout(WeddingEvent event,String code,CardLanguage language) {
+        if(com.invitemagic.cinematic.PremiumFamilies.forCard(code)!=null) createSvg(event,code,language);
+    }
+
     public GeneratedFiles render(
             WeddingEvent event,
             Long invitationId,

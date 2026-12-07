@@ -32,7 +32,8 @@ public class TemplateService {
                         template.getCategory(),
                         "/api/v1/templates/"
                                 + template.getTemplateCode()
-                                + "/preview"
+                                 + "/preview",
+                        com.invitemagic.cinematic.PremiumFamilies.forCard(template.getTemplateCode())
                 ))
                 .toList();
     }

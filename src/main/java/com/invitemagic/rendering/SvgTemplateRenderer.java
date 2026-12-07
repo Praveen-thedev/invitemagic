@@ -4,6 +4,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.invitemagic.template.PreviewProperties;
+import com.invitemagic.cinematic.PremiumFamilies;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
@@ -59,6 +60,7 @@ public class SvgTemplateRenderer {
             String name = match.group(2);
             String value = values.get(name);
             if (value == null) throw new IllegalArgumentException("Unknown SVG placeholder: " + name);
+            if (PremiumFamilies.forCard(templateCode)!=null) return premiumOutline(match.group(1),value,language);
             if (language == CardLanguage.EN && !DEVANAGARI.matcher(value).find()) {
                 return replace(PLACEHOLDER, match.group(), token -> XmlTextEscaper.escape(values.get(token.group(1))));
             }
@@ -70,6 +72,22 @@ public class SvgTemplateRenderer {
         });
         if (PLACEHOLDER.matcher(rendered).find()) throw new IllegalStateException("Unresolved SVG placeholders");
         return rendered;
+    }
+
+    private static String premiumOutline(String attributes,String value,CardLanguage language) {
+        try {
+            var prepared=CinematicText.prepare(value);
+            var paths=CinematicText.paths(prepared.text(),language.locale(),
+                    Integer.parseInt(attribute(attributes,"data-top")),Integer.parseInt(attribute(attributes,"data-width")),
+                    Integer.parseInt(attribute(attributes,"data-height")),Integer.parseInt(attribute(attributes,"font-size")),
+                    Integer.parseInt(attribute(attributes,"data-min")),Integer.parseInt(attribute(attributes,"data-lines")));
+            var outline=new StringBuilder("<g fill=\"").append(attribute(attributes,"fill")).append("\">");
+            for(var path:paths) outline.append("<path d=\"").append(path).append("\"/>");
+            return outline.append("</g>").toString();
+        } catch(CinematicText.Overflow e) {
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Card text is too long for this design");
+        }
     }
 
     private static String attribute(String attributes, String name) {
@@ -98,7 +116,7 @@ public class SvgTemplateRenderer {
             );
 
     public boolean isTemplateAvailable(String templateCode) {
-        if (templateCode == null || !TEMPLATE_RESOURCES.containsKey(templateCode)) return false;
+        if (templateCode == null || resource(templateCode)==null) return false;
         return validatedResources.computeIfAbsent(templateCode, this::validateResource);
     }
 
@@ -112,7 +130,7 @@ public class SvgTemplateRenderer {
     }
 
     private boolean validateResource(String templateCode) {
-        String path = TEMPLATE_RESOURCES.get(templateCode);
+        String path = resource(templateCode);
         if (!new ClassPathResource(path).exists()) return false;
         // Exercise the same substitution/escaping and Batik pipeline as previews.
         // No caller-supplied path is ever resolved, and the cache is bounded by the allowlist.
@@ -129,7 +147,7 @@ public class SvgTemplateRenderer {
 
     private String loadTemplate(String templateCode) {
 
-        String resourcePath = TEMPLATE_RESOURCES.get(templateCode);
+        String resourcePath = resource(templateCode);
 
         if (resourcePath == null) {
             throw new IllegalArgumentException(
@@ -154,6 +172,10 @@ public class SvgTemplateRenderer {
                     e
             );
         }
+    }
+    private static String resource(String code) {
+        String premium=PremiumFamilies.cardResource(code);
+        return premium==null?TEMPLATE_RESOURCES.get(code):premium;
     }
     public String renderPreview(String templateCode) {
         return render(templateCode, "Ananya", "Arjun", "15 February 2027", "The Grand Palace, New Delhi");

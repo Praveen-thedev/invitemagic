@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
-import {Link,Navigate,useNavigate,useParams} from 'react-router-dom';
+import {Link,Navigate,useNavigate,useParams,useSearchParams} from 'react-router-dom';
 import {api,inv} from '../../api/client';
 import {Alert,Download,Field,Heading,Image,Loading,useAction} from '../../components/UI';
 import {useLocale} from '../../i18n/locale';
@@ -15,6 +15,7 @@ export function StudioEntry(){
   const create=useAction();
   const discard=useAction();
   const navigate=useNavigate();
+  const [params]=useSearchParams();
   const cache=useQueryClient();
   const [page,setPage]=useState(0);
   const drafts=useQuery({queryKey:['studio-drafts',page],queryFn:({signal})=>studioApi.list(page,signal)});
@@ -25,6 +26,16 @@ export function StudioEntry(){
       <div className="actions">
         <button type="button" className="button" disabled={create.pending} onClick={()=>void create.run(async()=>{
           const draft=await studioApi.create();
+          const cardCode=params.get('template');
+          if(cardCode) {
+            const catalog=await cache.fetchQuery({queryKey:['templates'],queryFn:api.templates});
+            const selection=catalog.find(card=>card.templateCode===cardCode);
+            if(selection) {
+              await studioApi.save(draft.id,draft.revision,'design',{...draft.payload,cardTemplate:selection.templateCode,
+                cardLanguage:params.get('language')==='hi'?'hi':'en',
+                videoTemplate:selection.family?.cinematicCode??null,videoVersion:selection.family?.cinematicVersion??null});
+            }
+          }
           void cache.invalidateQueries({queryKey:['studio-drafts']});
           navigate(studioPath(draft.id,'design'));
         })}>{t('studio.new')}</button>

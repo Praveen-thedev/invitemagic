@@ -57,6 +57,18 @@ public class CustomerMessages {
         if (!HINDI.getLanguage().equals(locale.getLanguage()) || english == null) return english;
         String key = KEYS.get(english);
         if (key != null) return HINDI_MESSAGES.getString(key);
+        String scenePrefix="Scene text is too long: ";
+        if(english.startsWith(scenePrefix)) {
+            String scene=english.substring(scenePrefix.length());
+            if(scene.matches("[a-z][a-z0-9-]{0,55}"))
+                return HINDI_MESSAGES.getString("error.studio.sceneOverflow").replace("{0}",scene);
+        }
+        String fieldPrefix="Invalid studio field: ";
+        if(english.startsWith(fieldPrefix)) {
+            String field=english.substring(fieldPrefix.length());
+            if(field.matches("[a-zA-Z0-9.\\[\\]]{1,64}"))
+                return HINDI_MESSAGES.getString("error.studio.invalidField").replace("{0}",field);
+        }
         for (NumberedMessage message : NUMBERED) {
             var matcher = message.pattern().matcher(english);
             if (matcher.matches()) return HINDI_MESSAGES.getString(message.key()).replace("{0}", matcher.group(1));

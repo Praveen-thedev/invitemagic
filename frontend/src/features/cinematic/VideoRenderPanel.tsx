@@ -8,8 +8,8 @@ import type {Storyboard,StoryboardOptions,VideoJob,VideoSubmit} from '../../type
 type Draft = {story:Storyboard;options:StoryboardOptions};
 const active=(job:VideoJob)=>job.status==='QUEUED' || job.status==='RUNNING';
 
-export function VideoRenderPanel({id,draft,reloadStoryboard}:{
-  id:string;draft:Draft|null;reloadStoryboard:()=>void;
+export function VideoRenderPanel({id,draft,reloadStoryboard,resultOnly=false}:{
+  id:string;draft:Draft|null;reloadStoryboard:()=>void;resultOnly?:boolean;
 }) {
   const {language,t}=useLocale();
   const cache=useQueryClient();
@@ -59,7 +59,7 @@ export function VideoRenderPanel({id,draft,reloadStoryboard}:{
   const date=new Intl.DateTimeFormat(language,{dateStyle:'medium',timeStyle:'short'});
   return <section className="video-jobs" aria-labelledby="video-heading">
     <h3 id="video-heading">{t('video.title')}</h3>
-    {!draft && <p className="muted">{t('video.requires')}</p>}
+    {!draft && !resultOnly && <p className="muted">{t('video.requires')}</p>}
     {history.data && !history.data.rendererAvailable && <p className="muted">{t('video.unavailable')}</p>}
     {draft && history.data?.rendererAvailable && <form onSubmit={event=>{event.preventDefault();submit();}}>
       <Field label={t('video.music')}>

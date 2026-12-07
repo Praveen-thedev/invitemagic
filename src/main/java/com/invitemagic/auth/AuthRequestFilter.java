@@ -67,10 +67,16 @@ final class AuthRequestFilter extends OncePerRequestFilter {
             SecurityResponses.write(request, response, 429, "Too many requests; retry later");
             return;
         }
-        if (request.getMethod().equals("POST") && path.matches("/api/v1/invitations/[^/]+/cinematic/videos")
+        if (request.getMethod().equals("POST") && (path.matches("/api/v1/invitations/[^/]+/cinematic/videos")
+                || path.matches("/api/v1/studio/drafts/[^/]+/(finalize|operation)"))
                 && !allow("video:" + request.getRemoteAddr())) {
             response.setHeader("Retry-After","60");
             SecurityResponses.write(request,response,429,"Too many requests; retry later");
+            return;
+        }
+        if(path.matches("/api/v1/studio/drafts/[^/]+/preview(?:/.*)?") && !allow("studio-preview:"+request.getRemoteAddr())) {
+            response.setHeader("Retry-After","60");
+            SecurityResponses.write(request,response,429,"Too many preview requests; retry later");
             return;
         }
         if (request.getMethod().equals("POST")

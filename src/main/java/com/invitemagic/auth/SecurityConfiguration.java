@@ -91,10 +91,11 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.css", "/app.js").permitAll()
                         .requestMatchers(HttpMethod.GET,"/templates","/templates/*","/register","/login","/dashboard","/account",
                                 "/invitations","/invitations/new","/invitations/*","/invitations/*/edit",
-                                "/invitations/*/guests","/invitations/*/rsvps","/invitations/*/cinematic","/i/*","/g/*").permitAll()
+                                "/invitations/*/guests","/invitations/*/rsvps","/invitations/*/cinematic",
+                                "/invitations/new/studio","/invitations/studio/*/*","/i/*","/g/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invitations/*", "/api/v1/public/invitations/*/image", "/api/v1/public/invitations/*/pdf").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/templates", "/api/v1/templates/*/preview").permitAll()
-                        .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/cinematic/templates",
+                        .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/studio/drafts", "/api/v1/studio/drafts/**", "/api/v1/cinematic/templates",
                                 "/api/v1/cinematic/music",
                                 "/api/v1/me", "/api/v1/me/**")
                         .hasRole("CUSTOMER")

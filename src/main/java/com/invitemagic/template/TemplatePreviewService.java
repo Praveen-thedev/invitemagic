@@ -59,6 +59,23 @@ public class TemplatePreviewService {
         }
     }
 
+    public String studioRevision(String templateCode) {
+        String code=templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
+        return svgTemplateRenderer.studioRevision(code);
+    }
+
+    public byte[] privatePreview(com.invitemagic.invitation.generation.GenerationRequest data) {
+        if (!requests.tryAcquire()) throw PreviewPngRenderer.busy();
+        try {
+            String code=templateService.requireAvailableActiveTemplate(data.code()).getTemplateCode();
+            String venue=data.city()==null?data.venue():data.venue()+", "+data.city();
+            return pngRenderer.render(svgTemplateRenderer.render(code,data.bride(),data.groom(),
+                    data.language().format(data.date()),venue,data.language()));
+        } finally {
+            requests.release();
+        }
+    }
+
     private static String digest(String svg) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

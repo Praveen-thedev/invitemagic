@@ -42,6 +42,26 @@ public class CeremonyService {
         return snapshot(wedding, rows(wedding));
     }
 
+    public static Item validateStudioEvent(Write request) {
+        var fields=CeremonyFields.from(request);
+        return new Item(null,fields.type().name(),fields.title(),fields.date(),
+                fields.start()==null?null:fields.start().toString(),fields.end()==null?null:fields.end().toString(),
+                fields.venue(),null,fields.city(),null,null,null,null,0,null,null,0);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Schedule installStudioSchedule(long invitationId,List<Write> proposed) {
+        if(proposed.size()>LIMIT) throw problem(HttpStatus.BAD_REQUEST,"Wedding ceremony limit reached");
+        var wedding=lockOwned(invitationId);
+        requireScheduleVersion(wedding,0L);
+        var existing=rows(wedding);
+        if(!existing.isEmpty()) throw conflict();
+        if(proposed.isEmpty()) return snapshot(wedding,existing);
+        var added=new ArrayList<WeddingCeremony>();
+        for(var event:proposed) added.add(ceremonies.save(new WeddingCeremony(wedding,CeremonyFields.from(event),added.size())));
+        return changed(wedding,added);
+    }
+
     @Transactional(isolation = Isolation.READ_COMMITTED)
     Schedule add(long invitationId, Write request) {
         var wedding = lockOwned(invitationId);

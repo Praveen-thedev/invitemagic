@@ -1,0 +1,120 @@
+@font-face {
+  font-family: 'Wedding Lora';
+  src: url('/api/v1/public/wedding-fonts/v1/lora.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Wedding Devanagari';
+  src: url('/api/v1/public/wedding-fonts/v1/devanagari.ttf') format('truetype');
+  font-display: swap;
+  unicode-range: U+0900-097F, U+A8E0-A8FF, U+11B00-11B5F;
+}
+
+.wedding-guest { max-width:none; margin:0; padding:0; }
+.wedding-page {
+  --w-paper:#fbf5e9; --w-ink:#2c2531; --w-hero:#172336; --w-hero-ink:#fff2d9;
+  --w-accent:#805438; --w-line:#a38154; --w-panel:#fffaf1;
+  background:var(--w-paper); color:var(--w-ink); overflow-wrap:anywhere;
+  font-family:'Wedding Devanagari',Arial,sans-serif;
+}
+.wedding-floral_romance {
+  --w-paper:#fff8f1; --w-ink:#243f34; --w-hero:#f1ddd7; --w-hero-ink:#263f35;
+  --w-accent:#864b5a; --w-line:#b47781; --w-panel:#fffaf5;
+}
+.wedding-divine_heritage {
+  --w-paper:#faf2e0; --w-ink:#243e31; --w-hero:#193b30; --w-hero-ink:#fff2ce;
+  --w-accent:#79521d; --w-line:#ac8647; --w-panel:#fff9ec;
+}
+.wedding-black_gold {
+  --w-paper:#222125; --w-ink:#fff1d8; --w-hero:#161518; --w-hero-ink:#fff1d8;
+  --w-accent:#efd19b; --w-line:#91744b; --w-panel:#29272b;
+}
+.wedding-modern_elegance {
+  --w-paper:#f8f6ee; --w-ink:#27382f; --w-hero:#e1e6d9; --w-hero-ink:#253b30;
+  --w-accent:#415c48; --w-line:#76907c; --w-panel:#fffdf7;
+}
+.wedding-page :is(h1,h2,h3) {
+  font-family:'Wedding Devanagari','Wedding Lora',Georgia,serif;
+  letter-spacing:normal;
+}
+.wedding-hero {
+  display:grid; place-items:center; padding:clamp(1rem,5vw,5rem);
+  background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--w-line) 22%,transparent),transparent 70%),var(--w-hero);
+  color:var(--w-hero-ink); text-align:center;
+}
+.wedding-hero-frame {
+  width:min(100%,67rem); padding:clamp(2.5rem,5vw,5rem) clamp(1rem,4vw,4rem);
+  border:1px solid var(--w-line); outline:1px solid var(--w-line); outline-offset:-8px;
+  border-radius:55% 55% 1rem 1rem / 8rem 8rem 1rem 1rem;
+}
+.wedding-floral_romance .wedding-hero-frame { border-radius:42% 42% 1.5rem 1.5rem / 6rem 6rem 1.5rem 1.5rem; }
+.wedding-divine_heritage .wedding-hero-frame { border-radius:50% 50% 0 0 / 5rem 5rem 0 0; }
+.wedding-black_gold .wedding-hero-frame { border-radius:0; border:4px double var(--w-line); }
+.wedding-modern_elegance .wedding-hero-frame { border-radius:0; border-inline:0; outline:0; }
+.wedding-crest { font-family:Georgia,serif; font-size:clamp(2.5rem,6vw,4.5rem); line-height:1; }
+.wedding-monogram { margin:.8rem 0 1.7rem; font:400 1.25rem 'Wedding Lora',Georgia,serif; }
+.wedding-eyebrow { font-size:.74rem; font-weight:700; letter-spacing:.2em; text-transform:uppercase; margin-bottom:1rem; }
+.wedding-hero h1 { font-size:clamp(2.3rem,7vw,5.9rem); line-height:1.06; margin:0 auto 1.7rem; }
+.wedding-hero h1 i { display:block; padding:.35rem; font-size:.38em; font-style:italic; }
+.wedding-hero .wedding-date { display:block; color:inherit; font:400 clamp(1rem,2.6vw,1.65rem) 'Wedding Devanagari','Wedding Lora',Georgia,serif; }
+.wedding-location { margin:1rem auto 0; }
+.wedding-location p { margin:.15rem 0; }
+.wedding-location a { display:inline-block; margin-top:.65rem; font-weight:700; }
+.wedding-count { padding:1.7rem 1rem 1.9rem; text-align:center; border-bottom:1px solid var(--w-line); }
+.wedding-count>p { font-size:.8rem; font-weight:700; margin:0 0 .7rem; }
+.wedding-count dl { display:flex; flex-wrap:wrap; justify-content:center; margin:0; gap:clamp(1rem,7vw,4.5rem); }
+.wedding-count dl>div { display:flex; flex-direction:column-reverse; }
+.wedding-count dd { margin:0; font:400 clamp(1.6rem,4.5vw,2.9rem) 'Wedding Lora',Georgia,serif; }
+.wedding-count dt { font-size:.75rem; }
+.wedding-count-complete { margin:0; text-align:center; padding:1rem; }
+.wedding-body { max-width:70rem; margin:auto; padding:0 clamp(1rem,4vw,3rem); }
+.wedding-body>section,.wedding-body>div { margin:clamp(2.5rem,7vw,5.5rem) auto; }
+.wedding-story { max-width:45rem; text-align:center; }
+.wedding-story p { white-space:pre-wrap; font-size:1.07rem; line-height:1.8; }
+.wedding-schedule h2,.wedding-media-grid h2 { text-align:center; }
+.wedding-schedule ol { padding:0; margin:1.5rem 0 0; list-style:none; display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.wedding-schedule li { border:1px solid var(--w-line); background:var(--w-panel); padding:1.4rem; }
+.wedding-schedule li>time { display:block; color:var(--w-accent); font-size:.84rem; font-weight:700; margin-bottom:.6rem; }
+.wedding-schedule li h3,.wedding-schedule li p { margin-bottom:.5rem; }
+.wedding-media-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:2rem; align-items:start; }
+.wedding-media-grid section { min-width:0; text-align:center; }
+.wedding-media-grid section>img,.wedding-media-grid section>video { display:block; margin:0 auto; width:min(100%,26rem); height:auto; border:1px solid var(--w-line); }
+.wedding-media-grid section>video { background:#181719; aspect-ratio:9/16; max-height:35rem; object-fit:contain; }
+.wedding-media-grid .image-frame { min-height:0; background:var(--w-panel); }
+.wedding-downloads { display:flex; gap:1.2rem; flex-wrap:wrap; justify-content:center; padding:1rem 0; }
+.wedding-rsvp-note { text-align:center; padding:1.3rem; border:1px solid var(--w-line); }
+.wedding-page .rsvp-card { color:#302e27; max-width:34rem; }
+.wedding-closing { background:var(--w-hero); color:var(--w-hero-ink); border-color:var(--w-line); padding:2.2rem 1rem; }
+.wedding-closing p,.wedding-closing small { color:inherit; }
+.wedding-closing small { margin-top:1rem; }
+
+.website-editor-heading { display:flex; justify-content:space-between; gap:1.2rem; align-items:start; flex-wrap:wrap; margin:2rem 0; }
+.website-editor-heading p { max-width:38rem; margin:0; }
+.website-status { display:grid; justify-items:start; gap:.4rem; }
+.website-editor-layout { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(17rem,1fr); gap:1.5rem; align-items:start; }
+.website-edit-section h3 { margin-bottom:1rem; }
+.website-edit-section .field { margin-top:1rem; }
+.website-themes { display:grid; grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr)); gap:.6rem; margin:1.1rem 0; }
+.website-themes legend { font-weight:700; font-size:.85rem; margin-bottom:.65rem; }
+.website-themes label { display:flex; align-items:center; gap:.45rem; padding:.7rem; border:1px solid var(--w-line); border-radius:5px; cursor:pointer; }
+.website-themes label:has(:checked) { outline:2px solid #805438; outline-offset:2px; }
+.website-toggle { display:flex; align-items:flex-start; gap:.65rem; padding:.55rem 0; cursor:pointer; }
+.website-toggle input,.website-themes input { margin:.35em 0 0; accent-color:#354a3e; }
+.website-save-bar { display:flex; align-items:center; flex-wrap:wrap; gap:1rem; }
+.website-publication { position:sticky; top:1rem; }
+.website-live-link { border-top:1px solid var(--line); margin-top:1rem; padding-top:1rem; }
+.website-live-link .field { margin-top:.7rem; }
+.website-review { margin:3rem 0; }
+.website-review .wedding-page { border:1px solid var(--line); }
+.website-approval { margin:1rem 0; }
+@media (max-width:760px) {
+  .website-editor-layout { grid-template-columns:1fr; gap:1rem; }
+  .website-publication { position:static; }
+  .website-edit-section,.website-publication { padding:1rem; }
+  .website-editor .form-grid { grid-template-columns:1fr; }
+  .wedding-hero-frame { outline-offset:-5px; border-radius:55% 55% 0 0 / 4rem 4rem 0 0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .wedding-page { scroll-behavior:auto; }
+}

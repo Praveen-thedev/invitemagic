@@ -68,6 +68,10 @@ final class VideoContent {
         catch(IOException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Cinematic video file is unavailable"); }
     }
 
+    void verify(VideoJobStore.StoredVideo asset) throws IOException {
+        open(asset).close();
+    }
+
     static Range parse(String value,long length) {
         if(value==null) return new Range(0,length-1);
         if(value.length()>45) return null;

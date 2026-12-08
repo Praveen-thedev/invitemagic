@@ -32,6 +32,21 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         boolean publicTemplate = request.getMethod().equals("GET")
                 && (path.equals("/api/v1/templates") || path.matches("/api/v1/templates/[^/]+/preview"));
         if (!publicTemplate) response.setHeader("Cache-Control", "private, no-store");
+        boolean publicWedding = path.startsWith("/api/v1/public/weddings/") || path.startsWith("/w/");
+        boolean ownerWedding = path.matches("/api/v1/invitations/[^/]+/microsite(?:/.*)?");
+        if (publicWedding || ownerWedding) {
+            response.setHeader("X-Robots-Tag", "noindex, nofollow");
+            response.setHeader("Referrer-Policy", "no-referrer");
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            if (!ownerWedding) response.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; "
+                    + "style-src 'self'; img-src 'self' blob:; media-src 'self'; font-src 'self'; connect-src 'self'; "
+                    + "base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+            if ((publicWedding || ownerWedding) && !allow((publicWedding ? "wedding-public:" : "wedding-owner:") + request.getRemoteAddr(), 60)) {
+                response.setHeader("Retry-After", "60");
+                SecurityResponses.write(request, response, 429, "Too many requests; retry later");
+                return;
+            }
+        }
         if (path.matches("/api/v1/public/shares/[^/]+/rsvps") || path.matches("/api/v1/public/guests/[^/]+/rsvp")) {
             response.setHeader("Referrer-Policy", "no-referrer");
             response.setHeader("X-Content-Type-Options", "nosniff");
@@ -90,7 +105,9 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private synchronized boolean allow(String address) {
+    private boolean allow(String address) { return allow(address, limit); }
+
+    private synchronized boolean allow(String address, int allowance) {
         long now = clock.millis();
         windows.entrySet().removeIf(entry -> now - entry.getValue().start() >= 60_000);
         Window window = windows.get(address);
@@ -99,7 +116,7 @@ final class AuthRequestFilter extends OncePerRequestFilter {
             windows.put(address, new Window(now, 1));
             return true;
         }
-        if (window.attempts() >= limit) return false;
+        if (window.attempts() >= allowance) return false;
         windows.put(address, new Window(window.start(), window.attempts() + 1));
         return true;
     }

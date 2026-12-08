@@ -6,6 +6,7 @@ import {api,inv,download} from '../../api/client';
 import type {Guest,GuestInput,Share} from '../../types/api';
 import {Alert,Empty,Field,Heading,Input,InvitationNav,Loading,Notice,Pagination,Submit,formValues,useAction} from '../../components/UI';
 import {IssuedLink} from '../sharing/Sharing';
+import {GuestWebsiteLink} from '../microsite/WebsiteEditor';
 export function Guests(){
   const {language,t}=useLocale();
   const {id=''}=useParams(),client=useQueryClient();const [page,setPage]=useState(0),[search,setSearch]=useState(''),[status,setStatus]=useState('ALL'),[editing,setEditing]=useState<Guest|null>(null),[selected,setSelected]=useState<Guest|null>(null),[issued,setIssued]=useState<Share|null>(null);
@@ -27,6 +28,7 @@ export function Guests(){
         <Input label={t("ui.guestName")} name="guestName" required maxLength={150} defaultValue={editing?.guestName}/><Input label={t("ui.emailOptional")} type="email" name="email" maxLength={190} defaultValue={editing?.email||''}/><Input label={t("ui.phoneOptional")} name="phoneNumber" pattern="^$|^\+[1-9][0-9]{7,14}$" placeholder="+919876543210" defaultValue={editing?.phoneNumber||''}/><Input label={t("ui.householdOptional")} name="householdName" maxLength={150} defaultValue={editing?.householdName||''}/><Input label={t("ui.invitedSeats")} name="invitedSeats" type="number" min={1} max={20} required defaultValue={editing?.invitedSeats||1}/><Submit busy={form.pending}>{editing?t("ui.saveGuest"):t("ui.addGuest")}</Submit>{editing&&<button type="button" onClick={()=>setEditing(null)}>{t("ui.cancelEdit")}</button>}
       </form>{editing&&<small>{t("ui.concurrentChangesReturnAConflictReloadTheList")}</small>}</section>
       {selected&&<section className="panel"><h2>{t("ui.invite")}{" "}{selected.guestName}</h2><p>{t("ui.thisPersonalLinkLetsItsHolderViewThe")}</p><form onSubmit={e=>{e.preventDefault();const v=formValues(e.currentTarget);if(issued&&!window.confirm(t("ui.haveYouSavedTheCurrentLink")))return;void action.run(()=>api.guestLink(id,selected.id,v.expiry?new Date(v.expiry).toISOString():undefined),setIssued);}}><Input label={t("ui.personalLinkExpiryOptional")} name="expiry" type="datetime-local"/><Submit busy={action.pending}>{t("ui.createPersonalLink")}</Submit></form>{issued&&<IssuedLink share={issued}/>}
+        {issued&&<GuestWebsiteLink id={id} token={issued.token}/>}
         <form onSubmit={e=>{e.preventDefault();const link=Number(formValues(e.currentTarget).linkId);if(window.confirm(t('guests.revokeConfirm',{id:link})))void action.run(()=>api.revokeGuest(id,selected.id,link),()=>{action.setMessage(t("ui.personalLinkRevoked"));if(issued?.id===link)setIssued(null);});}}><Input label={t("ui.linkIdToRevoke")} name="linkId" type="number" min={1} required defaultValue={issued?.id}/><small>{t("ui.previouslyIssuedPersonalLinksCannotBeListedBy")}</small><Submit busy={action.pending}>{t("ui.revokePersonalLink")}</Submit></form>
       </section>}
     </aside></div>

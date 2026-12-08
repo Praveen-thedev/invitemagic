@@ -60,5 +60,6 @@ public class AssetCatalog {
         return v.metadata(parsed.kind());
     }
     @Transactional(readOnly=true)
-    public boolean referenced(String version){return invitations.existsByPngKeyOrPdfKey(AssetKey.of(version,AssetKind.PNG),AssetKey.of(version,AssetKind.PDF));}
+    public boolean referenced(String version){return invitations.existsByPngKeyOrPdfKey(AssetKey.of(version,AssetKind.PNG),AssetKey.of(version,AssetKind.PDF))
+            || versions.countActiveWebsiteReferences(version)>0;}
 }

@@ -46,6 +46,7 @@ class StorageRestoreTests {
     @Autowired InvitationService invitations; @Autowired InvitationRepository rows;
     @Autowired InvitationTemplateRepository templates; @Autowired InvitationShareService shares; @Autowired GuestService guests;
     @Autowired EntityManager em; @Autowired PlatformTransactionManager manager; @Autowired WebApplicationContext sourceContext;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
     private record Identity(Long user,Long customer,String token){}
     private final List<Identity> identities=new ArrayList<>();
     private TransactionTemplate tx;
@@ -59,6 +60,9 @@ class StorageRestoreTests {
     @AfterEach void clean(){
         SecurityContextHolder.clearContext();if(tx==null)return;
         tx.executeWithoutResult(s->{for(var i:identities){Long id=i.customer();
+            em.createNativeQuery("UPDATE wedding_microsites s JOIN invitations i ON i.id=s.invitation_id JOIN wedding_events w ON w.id=i.event_id SET s.active_publication=NULL WHERE w.customer_id=:id").setParameter("id",id).executeUpdate();
+            em.createNativeQuery("DELETE p FROM wedding_microsite_publications p JOIN invitations i ON i.id=p.invitation_id JOIN wedding_events w ON w.id=i.event_id WHERE w.customer_id=:id").setParameter("id",id).executeUpdate();
+            em.createNativeQuery("DELETE s FROM wedding_microsites s JOIN invitations i ON i.id=s.invitation_id JOIN wedding_events w ON w.id=i.event_id WHERE w.customer_id=:id").setParameter("id",id).executeUpdate();
             em.createNativeQuery("DELETE a FROM cinematic_video_assets a JOIN cinematic_render_jobs j ON j.id=a.job_id WHERE j.owner_customer_id=:id").setParameter("id",id).executeUpdate();
             em.createNativeQuery("DELETE FROM cinematic_render_jobs WHERE owner_customer_id=:id").setParameter("id",id).executeUpdate();
             em.createNativeQuery("DELETE s FROM cinematic_render_snapshots s JOIN invitations i ON i.id=s.invitation_id JOIN wedding_events w ON w.id=i.event_id WHERE w.customer_id=:id").setParameter("id",id).executeUpdate();
@@ -96,6 +100,23 @@ class StorageRestoreTests {
         byte[] videoFixture="Synthetic restore transport fixture".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         String job=videoFixture(original,generated.invitationId(),owner.customer(),videoFixture);
         String contentUrl="/api/v1/invitations/"+generated.invitationId()+"/cinematic/videos/"+job+"/content";
+        String publicSite = "/api/v1/public/weddings/restore-"+UUID.randomUUID().toString().substring(0,8);
+        String siteOwner = "/api/v1/invitations/"+generated.invitationId()+"/microsite";
+        String slug = publicSite.substring(publicSite.lastIndexOf('/')+1);
+        var put = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(siteOwner)
+                .header("Authorization","Bearer " + owner.token()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("version",0,"draft",Map.ofEntries(Map.entry("slug",slug),
+                        Map.entry("theme","ROYAL_PALACE"),Map.entry("locale","en"),Map.entry("names",true),Map.entry("date",true),
+                        Map.entry("ceremonies",List.of()),Map.entry("card",true),Map.entry("videoJob",job),Map.entry("story","Restored story"),
+                        Map.entry("venue",false),Map.entry("ceremonyVenues",false),Map.entry("ceremonyDirections",false),Map.entry("rsvp",false)))));
+        source.perform(put).andExpect(status().isOk());
+        String review=json.readTree(source.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(siteOwner+"/preview")
+                .header("Authorization","Bearer " + owner.token())).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray())
+                .path("fingerprint").asString();
+        String websiteRevision=json.readTree(source.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(siteOwner+"/publish")
+                .header("Authorization","Bearer " + owner.token()).header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("version",1,"fingerprint",review)))).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).path("revision").asString();
         String restoreUrl=copyDisposableDatabase();
         Path restored=Files.createDirectory(workspace.resolve("restored"));
         // All paths are test-created children of @TempDir. Never move a computed external root.
@@ -126,6 +147,11 @@ class StorageRestoreTests {
                     .andExpect(status().isOk()).andExpect(content().bytes(videoFixture));
             restoredMvc.perform(get(contentUrl).header("Authorization","Bearer "+other.token()).header("Range","bytes=0-7"))
                     .andExpect(status().isNotFound());
+            restoredMvc.perform(get(publicSite)).andExpect(status().isOk()).andExpect(jsonPath("$.content.story").value("Restored story"));
+            restoredMvc.perform(get(publicSite+"/assets/png").param("revision",websiteRevision))
+                    .andExpect(status().isOk()).andExpect(content().bytes(expectedPng));
+            restoredMvc.perform(get(publicSite+"/assets/video").param("revision",websiteRevision).header("Range","bytes=0-7"))
+                    .andExpect(status().isPartialContent()).andExpect(content().bytes(Arrays.copyOf(videoFixture,8)));
             assertArrayEquals(TestAssets.oldPng(),download(restoredMvc,legacy,"image",owner.token()));
             assertArrayEquals(TestAssets.oldPdf(),download(restoredMvc,legacy,"pdf",owner.token()));
             restoredMvc.perform(get("/api/v1/invitations/"+generated.invitationId()+"/image").header("Authorization","Bearer "+other.token())).andExpect(status().isNotFound());
@@ -141,7 +167,7 @@ class StorageRestoreTests {
                     .referenced(generated.invitationId(),version,ready.resolve("invitation-"+generated.invitationId()+".png").toString(),ready.resolve("invitation-"+generated.invitationId()+".pdf").toString()),"Relocated ready evidence remains held by its stable UUID");
             assertFalse(restoredContext.getBean(AssetStorageProperties.class).cleanupEnabled());
         }
-        System.out.println("RESTORE_DRILL_PASS elapsedSeconds="+(System.nanoTime()-started)/1_000_000_000.0+" privatePngPdf=verified legacyPngPdf=verified genericGuest=verified revokedExpiredOwnerIsolation=verified videoTransport=verified originalVolume=offline");
+        System.out.println("RESTORE_DRILL_PASS elapsedSeconds="+(System.nanoTime()-started)/1_000_000_000.0+" privatePngPdf=verified legacyPngPdf=verified genericGuest=verified revokedExpiredOwnerIsolation=verified videoTransport=verified websiteSnapshotAndMedia=verified originalVolume=offline");
     }
 
     private String videoFixture(Path root,long invitation,long owner,byte[] bytes)throws Exception {
@@ -170,6 +196,7 @@ class StorageRestoreTests {
     }
     private String copyDisposableDatabase()throws Exception{
         List<String> tables=new ArrayList<>(List.of("customers","wedding_events","templates","invitations","user_accounts","invitation_guests","invitation_share_links","invitation_rsvp_settings","invitation_rsvps","invitation_generation_operations","invitation_asset_versions","asset_maintenance_audit","invitation_messages","wedding_ceremonies","cinematic_video_admission","cinematic_render_snapshots","cinematic_render_jobs","cinematic_video_assets"));
+        tables.addAll(List.of("wedding_microsites","wedding_microsite_publications"));
         try(Connection source=database.getConnection()){
             String schema=source.getCatalog();
             DisposableMysql.verify(source);
@@ -179,6 +206,8 @@ class StorageRestoreTests {
             String restoredUrl = DisposableMysql.create("restore");
             try (Connection destination = DisposableMysql.open(restoredUrl)) {
                 try(var ddl=destination.createStatement()){
+                // MySQL logical restore imports mutually referencing draft and publication rows from one checkpoint.
+                ddl.execute("SET SESSION FOREIGN_KEY_CHECKS=0");
                 for(String table:tables){try(var q=source.createStatement();var definition=q.executeQuery("SHOW CREATE TABLE `"+schema+"`.`"+table+"`")){assertTrue(definition.next());ddl.execute(definition.getString(2));}}
                 source.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);source.setAutoCommit(false);destination.setAutoCommit(false);
                 // Fixture writes are quiesced; one repeatable-read checkpoint covers every metadata table.
@@ -192,7 +221,7 @@ class StorageRestoreTests {
                         try(var verify=ddl.executeQuery("SELECT COUNT(*) FROM `"+table+"`")){assertTrue(verify.next());assertEquals(count,verify.getInt(1));}
                     }
                 }
-                destination.commit();source.commit();}
+                destination.commit();source.commit();ddl.execute("SET SESSION FOREIGN_KEY_CHECKS=1");}
             }
             return restoredUrl;
         }

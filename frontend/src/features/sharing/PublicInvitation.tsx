@@ -1,4 +1,4 @@
-import {useLocale} from '../../i18n/locale';
+import {translate,useLocale,type Language,type MessageKey} from '../../i18n/locale';
 import {useRef,useState} from 'react';
 import {useParams} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
@@ -17,13 +17,15 @@ export function PublicInvitationPage({personal=false}:{personal?:boolean}){
     <RsvpForm key={token} token={token} seats={guest?.invitedSeats||20} personal={personal}/></div><p className="muted">{t(personal?'share.privacy.personal':'share.privacy.general')}</p>
   </article>;
 }
-export function RsvpForm({token,seats,personal}:{token:string;seats:number;personal:boolean}){
-  const {t}=useLocale();
+export function RsvpForm({token,seats,personal,locale,submitPersonal}:{token:string;seats:number;personal:boolean;locale?:Language;
+  submitPersonal?:(reply:{response:ResponseStatus;attendeeCount:number})=>Promise<{id:number}>}){
+  const {language}=useLocale();
+  const t=(key:MessageKey,values?:Record<string,string|number>)=>translate(key,values,locale??language);
   const action=useAction();const [response,setResponse]=useState<ResponseStatus>('ATTENDING'),[done,setDone]=useState(false),[frozen,setFrozen]=useState(false),[formKey,setFormKey]=useState(0);
   const key=useRef(crypto.randomUUID());
   const submitted=useRef<{guestName:string;response:ResponseStatus;attendeeCount:number;message:string}|null>(null);
   return <section className="panel rsvp-card"><p className="eyebrow">{t("ui.wedLoveToCelebrateWithYou")}</p><h2>{t("ui.kindlyReply")}</h2><p>{personal?t("ui.yourResponseReplacesYourEarlierAnswer"):t("ui.replyForYourPartyRepeatClicksRetryThe")}</p><Alert error={action.error}/><Notice>{done?t("ui.thankYouYourResponseHasBeenRecorded"):frozen&&!personal?t("ui.yourDetailsAreKeptForASafeRetry"):''}</Notice>
-    <form key={formKey} onSubmit={e=>{e.preventDefault();const v=formValues(e.currentTarget);const body=submitted.current&&!personal?submitted.current:{guestName:v.guestName||'',response,attendeeCount:response==='ATTENDING'?Number(v.attendeeCount):0,message:v.message||''};if(!personal){submitted.current=body;setFrozen(true);}void action.run(()=>personal?api.reply(token,{response:body.response,attendeeCount:body.attendeeCount}):api.anonymousReply(token,key.current,body),()=>setDone(true));}}>
+    <form key={formKey} onSubmit={e=>{e.preventDefault();const v=formValues(e.currentTarget);const body=submitted.current&&!personal?submitted.current:{guestName:v.guestName||'',response,attendeeCount:response==='ATTENDING'?Number(v.attendeeCount):0,message:v.message||''};if(!personal){submitted.current=body;setFrozen(true);}const reply={response:body.response,attendeeCount:body.attendeeCount};void action.run(()=>personal?(submitPersonal?submitPersonal(reply):api.reply(token,reply)):api.anonymousReply(token,key.current,body),()=>setDone(true));}}>
       <fieldset disabled={action.pending||(!personal&&frozen)}><legend className="sr-only">{t("ui.yourRsvp")}</legend>{!personal&&<Input label={t("ui.yourName")} name="guestName" required maxLength={150}/>}
       <Field label={t("ui.willYouJoinUs")}><select value={response} onChange={e=>{setResponse(e.target.value as ResponseStatus);setDone(false);}}><option value="ATTENDING">{t("ui.joyfullyAttending")}</option><option value="DECLINED">{t("ui.regretfullyDecline")}</option><option value="MAYBE">{t("ui.stillDeciding")}</option></select></Field>
       {response==='ATTENDING'&&<Input label={t("ui.numberAttending")} name="attendeeCount" type="number" min={1} max={Math.min(seats,20)} defaultValue={1} required/>}

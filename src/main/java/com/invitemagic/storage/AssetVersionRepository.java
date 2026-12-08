@@ -12,4 +12,9 @@ public interface AssetVersionRepository extends JpaRepository<AssetVersion,Strin
     long usedBytes(Long customer);
     List<AssetVersion> findByIdGreaterThanOrderByIdAsc(String cursor,Pageable page);
     boolean existsBySourceDirectory(String directory);
+    @Query(value = """
+            SELECT COUNT(*) FROM wedding_microsite_publications p
+            JOIN wedding_microsites s ON s.active_publication=p.id WHERE p.card_version=:id
+            """, nativeQuery = true)
+    long countActiveWebsiteReferences(String id);
 }

@@ -84,6 +84,7 @@ type InvitationContext = {id:string; invitation:Invitation};
 const invitationTabs = [
   {path:'.',label:'invitation.overview'},
   {path:'cinematic',label:'invitation.cinematicStudio'},
+  {path:'website',label:'website.tab'},
 ] as const;
 
 export function InvitationDetail(){

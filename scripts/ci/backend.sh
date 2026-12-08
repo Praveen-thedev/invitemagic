@@ -137,6 +137,11 @@ status() { curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$@"; }
 [[ "$(status "$origin/actuator/health/readiness")" == 404 ]]
 [[ "$(status "http://$backend_address/actuator/health/readiness")" == 401 ]]
 [[ "$(status "$origin/api/v1/me")" == 401 ]]
+[[ "$(status -D "$workspace/wedding-headers" "$origin/w/unpublished-smoke")" == 404 ]]
+grep -qi '^X-Robots-Tag: noindex, nofollow' "$workspace/wedding-headers"
+[[ "$(status "$origin/api/v1/public/weddings/unpublished-smoke")" == 404 ]]
+curl -fsS --max-time 10 "$origin/api/v1/public/wedding-fonts/v1/lora.ttf" >"$workspace/wedding-font"
+[[ -s "$workspace/wedding-font" ]]
 [[ "$(status -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/v1/auth/login")" == 400 ]]
 printf '%s\n' 'SPA fallback, proxy, rendering, private API, and management boundary passed.'
 

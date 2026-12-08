@@ -1,4 +1,4 @@
-import {appLanguage,translate} from '../i18n/locale';
+import {appLanguage,translate,type Language} from '../i18n/locale';
 import type {Profile,Token,Template,Page,Invitation,Wedding,CreatedInvitation,Share,ShareMetadata,Guest,GuestInput,GuestSummary,Rsvp,RsvpSummary,RsvpSettings,PublicInvitation,PublicGuest,ResponseStatus,MessageLanguage,MessagePreviewRequest,MessagePreview,MessageSaveRequest,SavedMessage,CeremonySchedule,CeremonyWrite,CinematicTemplate,Storyboard,StoryboardOptions,VideoHistory,VideoJob,VideoMusic,VideoSubmit} from '../types/api';
 let accessToken: string|null = null;
 let expiryHandler: (()=>void)|null = null;
@@ -11,22 +11,24 @@ export function apiUrl(path:string):string {
   if(url.origin!==origin || !url.pathname.startsWith('/api/v1/')) throw new ApiError(400,translate("ui.theServerReturnedAnInvalidResourceUrl"));
   return base?url.href:url.pathname+url.search;
 }
-type Options={method?:string;body?:unknown;auth?:boolean;signal?:AbortSignal;headers?:Record<string,string>};
+type Options={method?:string;body?:unknown;auth?:boolean;signal?:AbortSignal;headers?:Record<string,string>;language?:Language};
 async function response(path:string,options:Options={}):Promise<Response> {
   const headers=new Headers(options.headers);
-  headers.set('Accept-Language', appLanguage());
+  const language=options.language??appLanguage();
+  const message=(key:Parameters<typeof translate>[0])=>translate(key,{},language);
+  headers.set('Accept-Language', language);
   if(options.auth){if(!accessToken)throw new ApiError(401,translate("ui.pleaseSignInToContinue"));headers.set('Authorization',`Bearer ${accessToken}`);}
   const multipart=options.body instanceof FormData;
   if(options.body!==undefined&&!multipart)headers.set('Content-Type','application/json');
   let result:Response;
   try {result=await fetch(apiUrl(path),{method:options.method||'GET',headers,body:options.body===undefined?undefined:multipart?options.body as FormData:JSON.stringify(options.body),signal:options.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});}
-  catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new ApiError(0,translate("ui.unableToConnectCheckYourConnectionAndTry"));}
+  catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new ApiError(0,message("ui.unableToConnectCheckYourConnectionAndTry"));}
   if(!result.ok){
-    let detail=translate("ui.theRequestCouldNotBeCompleted");
+    let detail=message("ui.theRequestCouldNotBeCompleted");
     try {const problem=await result.json() as {detail?:string};if(problem.detail)detail=problem.detail;}catch{/* No response content to show. */}
     if(result.status===401&&options.auth){expiryHandler?.();detail=translate("ui.yourSessionEndedPleaseSignInAgain");}
-    if(result.status===403||result.status===404)detail=translate("ui.thisItemIsUnavailableOrYouDoNot");
-    if(result.status===429)detail=translate("ui.tooManyRequestsPleaseWaitAMinuteBefore");
+    if(result.status===403||result.status===404)detail=message("ui.thisItemIsUnavailableOrYouDoNot");
+    if(result.status===429)detail=message("ui.tooManyRequestsPleaseWaitAMinuteBefore");
     throw new ApiError(result.status,detail);
   }
   return result;
@@ -100,7 +102,7 @@ export const api={
   settings:(id:string,body:RsvpSettings)=>request<RsvpSettings>(`${inv(id)}/rsvp-settings`,{auth:true,method:'PATCH',body}),
   publicInvitation:(token:string)=>request<PublicInvitation>(`/api/v1/public/invitations/${encodeURIComponent(token)}`),
   publicGuest:(token:string)=>request<PublicGuest>(`/api/v1/public/guests/${encodeURIComponent(token)}/invitation`),
-  reply:(token:string,body:{response:ResponseStatus;attendeeCount:number})=>request<{id:number}>(`/api/v1/public/guests/${encodeURIComponent(token)}/rsvp`,{method:'POST',body}),
+  reply:(token:string,body:{response:ResponseStatus;attendeeCount:number},language?:Language)=>request<{id:number}>(`/api/v1/public/guests/${encodeURIComponent(token)}/rsvp`,{method:'POST',body,language}),
   anonymousReply:(token:string,key:string,body:{guestName:string;response:ResponseStatus;attendeeCount:number;message:string})=>request<{id:number}>(`/api/v1/public/shares/${encodeURIComponent(token)}/rsvps`,{method:'POST',headers:{'Idempotency-Key':key},body}),
 };
 export function frontendShare(share:Share):string{const path=new URL(apiUrl(share.shareUrl),window.location.origin).pathname;const generic=/^\/api\/v1\/public\/invitations\/([A-Za-z0-9_-]{43})$/.exec(path);const guest=/^\/api\/v1\/public\/guests\/([A-Za-z0-9_-]{43})\/invitation$/.exec(path);if(!generic&&!guest)throw new ApiError(400,translate("ui.unrecognizedSharingUrl"));return `${window.location.origin}/${guest?'g':'i'}/${(guest||generic)![1]}`;}

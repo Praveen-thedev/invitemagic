@@ -32,6 +32,19 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         boolean publicTemplate = request.getMethod().equals("GET")
                 && (path.equals("/api/v1/templates") || path.matches("/api/v1/templates/[^/]+/preview"));
         if (!publicTemplate) response.setHeader("Cache-Control", "private, no-store");
+        if (path.matches("/orders/[0-9a-f-]{36}")) {
+            response.setHeader("Referrer-Policy", "no-referrer");
+            response.setHeader("Content-Security-Policy",
+                    "script-src 'self' https://checkout.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com; "
+                    + "connect-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
+                    + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'");
+        }
+        if ("POST".equals(request.getMethod()) && path.matches("/api/v1/orders(?:/[0-9a-f-]{36}/verify)?")
+                && !allow("billing:" + request.getRemoteAddr(), 30)) {
+            response.setHeader("Retry-After", "60");
+            SecurityResponses.write(request, response, 429, "Too many payment requests");
+            return;
+        }
         boolean publicWedding = path.startsWith("/api/v1/public/weddings/") || path.startsWith("/w/");
         boolean ownerWedding = path.matches("/api/v1/invitations/[^/]+/microsite(?:/.*)?");
         if (publicWedding || ownerWedding) {
@@ -92,6 +105,12 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         if(path.matches("/api/v1/studio/drafts/[^/]+/preview(?:/.*)?") && !allow("studio-preview:"+request.getRemoteAddr())) {
             response.setHeader("Retry-After","60");
             SecurityResponses.write(request,response,429,"Too many preview requests; retry later");
+            return;
+        }
+        if(request.getMethod().equals("POST") && path.matches("/api/v1/studio/drafts/[^/]+/photos")
+                && !allow("studio-photo:"+request.getRemoteAddr(),12)) {
+            response.setHeader("Retry-After","60");
+            SecurityResponses.write(request,response,429,"Too many requests; retry later");
             return;
         }
         if (request.getMethod().equals("POST")

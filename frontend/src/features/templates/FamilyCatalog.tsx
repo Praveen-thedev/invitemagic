@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {apiUrl} from '../../api/client';
 import {Field,Input} from '../../components/UI';
-import {categoryName,previewPath,templateName,useLocale,type Language,type MessageKey} from '../../i18n/locale';
+import {categoryName,previewPath,templateName,translate,useLocale,type Language,type MessageKey} from '../../i18n/locale';
 import type {Template} from '../../types/api';
 
 const categories:Record<string,MessageKey>={
@@ -10,6 +10,11 @@ const categories:Record<string,MessageKey>={
 };
 export function designName(template:Template,language:Language) {
   return template.family?.names[language]??templateName(template.templateCode,template.templateName,language);
+}
+export function designDescription(template:Template,language:Language) {
+  if (template.family) return template.family.description[language];
+  if (template.templateCode === 'BOTANICAL') return translate('template.botanicalDescription',{},language);
+  if (template.templateCode === 'ROYAL_MAROON') return translate('template.royalMaroonDescription',{},language);
 }
 export function designCategory(template:Template) {return template.family?.category??template.category??'WEDDING';}
 export function matchDesigns(designs:Template[],language:Language,search:string,category:string) {

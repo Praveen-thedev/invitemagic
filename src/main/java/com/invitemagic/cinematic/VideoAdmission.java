@@ -1,6 +1,9 @@
 package com.invitemagic.cinematic;
 
+import com.invitemagic.personalization.Personalization;
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
+import com.invitemagic.billing.BillingSettings.Feature;
 import com.invitemagic.invitation.InvitationRepository;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -21,9 +24,10 @@ class VideoAdmission {
     private final VideoSnapshotCodec codec;
     private final VideoProperties limits;
     private final VideoTools tools;
+    private final ProjectEntitlements entitlements;
 
     VideoAdmission(CurrentCustomer current,InvitationRepository invitations,VideoJobStore jobs,
-            VideoPlans plans,VideoSnapshotCodec codec,VideoProperties limits,VideoTools tools) {
+            VideoPlans plans,VideoSnapshotCodec codec,VideoProperties limits,VideoTools tools, ProjectEntitlements entitlements) {
         this.current=current;
         this.invitations=invitations;
         this.jobs=jobs;
@@ -31,6 +35,7 @@ class VideoAdmission {
         this.codec=codec;
         this.limits=limits;
         this.tools=tools;
+        this.entitlements=entitlements;
     }
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
@@ -40,14 +45,22 @@ class VideoAdmission {
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     Job submitWithSnapshot(long invitation,String key,Supplier<Submit> input) {
+        return submitWithSnapshot(invitation,key,input,null);
+    }
+
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
+    Job submitWithSnapshot(long invitation,String key,Supplier<Submit> input,Personalization.Design design) {
         if(key==null || !key.matches("[A-Za-z0-9._-]{1,100}")) {
             throw error(HttpStatus.BAD_REQUEST,"Invalid video idempotency key");
         }
         // The locking read precedes the first consistent read used by the admission counts.
         jobs.lockAdmission();
         long customer=owner(invitation);
+        entitlements.requireInvitation(invitation, customer, Feature.VIDEO);
         var request=codec.normalize(input.get());
         String hash=codec.requestHash(request);
+        if(design!=null) hash=VideoSnapshotCodec.digest((hash+":"+Personalization.fingerprint(design))
+                .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         var existing=jobs.existing(invitation,customer,key);
         if(existing.isPresent()) {
             var prior=existing.get();
@@ -66,7 +79,7 @@ class VideoAdmission {
                 }
             };
         }
-        var snapshot=plans.capture(invitation,request,limits.maxSeconds());
+        var snapshot=plans.capture(invitation,request,limits.maxSeconds(),design);
         String id=UUID.randomUUID().toString();
         jobs.insert(invitation,customer,key,hash,id,UUID.randomUUID().toString(),snapshot,codec.encode(snapshot));
         return found(invitation,customer,id).job();
@@ -97,7 +110,9 @@ class VideoAdmission {
 
     @Transactional(readOnly=true)
     VideoJobStore.StoredVideo content(long invitation,String id) {
-        var view=found(invitation,owner(invitation),id);
+        long customer = owner(invitation);
+        entitlements.requireInvitation(invitation, customer, Feature.VIDEO);
+        var view=found(invitation,customer,id);
         if(view.job().status()!=Status.COMPLETED || view.stored()==null) throw notFound();
         return view.stored();
     }

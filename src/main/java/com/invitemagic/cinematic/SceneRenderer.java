@@ -1,8 +1,13 @@
 package com.invitemagic.cinematic;
 
 import com.invitemagic.rendering.CinematicText;
+import com.invitemagic.personalization.Artwork;
+import com.invitemagic.personalization.Personalization;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Semaphore;
 import org.apache.batik.anim.dom.SVGDOMImplementation;
@@ -22,34 +27,34 @@ final class SceneRenderer {
     private final Semaphore pixelBudget = new Semaphore(6);
 
     byte[] render(CinematicTemplateRegistry.Registered template, SceneResolver.ResolvedScene scene, String locale) {
+        return render(template,scene,locale,null);
+    }
+
+    byte[] render(CinematicTemplateRegistry.Registered template, SceneResolver.ResolvedScene scene, String locale,Personalization.Art art) {
         if (!capacity.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Cinematic preview capacity reached; retry shortly");
         }
         try {
             var canvas=template.template().canvas();
             return render(template,scene.layoutAssetId(),scene.definition(),scene.text(),locale,
-                    canvas.width(),canvas.height(),600_000,MAX_PNG_BYTES,1);
+                    canvas.width(),canvas.height(),600_000,MAX_PNG_BYTES,1,art);
         } finally {
             capacity.release();
         }
     }
 
-    byte[] renderVideo(CinematicTemplateRegistry.Registered template, VideoSnapshot.Scene scene, String locale) {
+    byte[] renderVideo(CinematicTemplateRegistry.Registered template, VideoSnapshot.Scene scene, String locale,Personalization.Art art) {
         return render(template,scene.asset(),template.template().scene(scene.kind()),scene.text(),locale,
-                1080,1920,2_073_600,8*1024*1024,4);
+                1080,1920,2_073_600,8*1024*1024,4,art);
     }
 
-    void validateStudioLayout(SceneResolver.Plan plan,String locale) {
+    void validateStudioLayout(SceneResolver.Plan plan,String locale,Personalization.Design design) {
         if(!capacity.tryAcquire()) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                 "Cinematic preview capacity reached; retry shortly");
         try {
             for(var scene:plan.scenes()) {
                 try {
-                    for(var box:scene.definition().textSlots()) {
-                        String text=scene.text().get(box.slot());
-                        if(text!=null) CinematicText.paths(text,Locale.forLanguageTag(locale),box.y(),box.width(),
-                                box.height(),box.fontSize(),box.minFontSize(),box.lines());
-                    }
+                    layout(scene.definition(),scene.text(),locale,design);
                 } catch(CinematicText.Overflow e) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                             "Scene text is too long: "+scene.manifest().sceneKey());
@@ -62,31 +67,34 @@ final class SceneRenderer {
 
     private byte[] render(CinematicTemplateRegistry.Registered template,String asset,CinematicTemplate.SceneDefinition definition,
             java.util.Map<CinematicTemplate.Slot,String> textSlots,String locale,int width,int height,
-            int pixels,int maxBytes,int weight) {
+            int pixels,int maxBytes,int weight,Personalization.Art art) {
         if(!pixelBudget.tryAcquire(weight)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,"Cinematic preview capacity reached; retry shortly");
         }
         try {
-            Document svg = TrustedCinematicSvg.parse(template.artwork(asset));
+            var design=art==null?null:art.design();
+            byte[] artwork=template.artwork(asset);
+            if(design!=null) artwork=Artwork.recolor(new String(artwork,StandardCharsets.UTF_8),design).getBytes(StandardCharsets.UTF_8);
+            Document svg = TrustedCinematicSvg.parse(artwork);
             var batik = SVGDOMImplementation.getDOMImplementation().createDocument(TrustedCinematicSvg.NS,"svg",null);
             batik.replaceChild(batik.importNode(svg.getDocumentElement(),true),batik.getDocumentElement());
             var root = batik.getDocumentElement();
             root.setAttribute("width",Integer.toString(width));
             root.setAttribute("height",Integer.toString(height));
 
-            for (var box : definition.textSlots()) {
-                String text = textSlots.get(box.slot());
-                if (text == null) continue;
-                for (String outline : CinematicText.paths(text,Locale.forLanguageTag(locale),box.y(),box.width(),
-                        box.height(),box.fontSize(),box.minFontSize(),box.lines())) {
-                    var path = batik.createElementNS(TrustedCinematicSvg.NS,"path");
-                    path.setAttribute("fill",box.fill());
-                    path.setAttribute("d",outline);
-                    root.appendChild(path);
-                }
+            for(var outline:layout(definition,textSlots,locale,design)) {
+                var path=batik.createElementNS(TrustedCinematicSvg.NS,"path");
+                path.setAttribute("fill",outline.fill());
+                path.setAttribute("d",outline.path());
+                root.appendChild(path);
             }
 
             var transcoder = new PNGTranscoder() {
+                @Override public void writeImage(BufferedImage image,TranscoderOutput output)
+                        throws org.apache.batik.transcoder.TranscoderException {
+                    if(definition.kind()==CinematicTemplate.SceneKind.OPENING) Artwork.openingPhoto(image,art);
+                    super.writeImage(image,output);
+                }
                 @Override public BufferedImage createImage(int outputWidth, int outputHeight) {
                     if (outputWidth != width || outputHeight != height || (long) outputWidth * outputHeight > pixels) {
                         throw new IllegalArgumentException("Cinematic canvas exceeds bounds");
@@ -112,6 +120,22 @@ final class SceneRenderer {
         } finally {
             pixelBudget.release(weight);
         }
+    }
+
+    private static List<Artwork.TextPath> layout(CinematicTemplate.SceneDefinition definition,
+            java.util.Map<CinematicTemplate.Slot,String> textSlots,String locale,Personalization.Design design) {
+        var paths=new ArrayList<Artwork.TextPath>();
+        var language=Locale.forLanguageTag(locale);
+        for(var slot:definition.textSlots()) {
+            String text=textSlots.get(slot.slot());
+            if(slot.slot()==CinematicTemplate.Slot.MONOGRAM) text=Artwork.movieMonogram(design,text);
+            if(text==null) continue;
+            String fill=design==null?slot.fill():Personalization.colors(design).getOrDefault(slot.fill(),slot.fill());
+            for(String path:CinematicText.paths(text,language,slot.y(),slot.width(),slot.height(),slot.fontSize(),
+                    slot.minFontSize(),slot.lines(),Personalization.italic(design)))paths.add(new Artwork.TextPath(path,fill));
+        }
+        if(design!=null && definition.kind()==CinematicTemplate.SceneKind.COUPLE_REVEAL) paths.addAll(Artwork.families(design,language,true,false));
+        return paths;
     }
 
     private static final class BoundedPng extends ByteArrayOutputStream {

@@ -31,8 +31,14 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.concurrent.atomic.AtomicBoolean;
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
+import com.invitemagic.billing.BillingSettings.Feature;
+import com.invitemagic.cinematic.PremiumFamilies;
 import com.invitemagic.storage.*;
 import com.invitemagic.invitation.generation.GenerationFiles;
+import com.invitemagic.personalization.CouplePhotos;
+import com.invitemagic.personalization.InvitationPersonalizations;
+import com.invitemagic.personalization.Personalization.Design;
 
 @Service
 public class InvitationEditingService {
@@ -50,6 +56,9 @@ public class InvitationEditingService {
     private final AssetCatalog assetCatalog;
     private final GenerationFiles generationFiles;
     private final CeremonyService ceremonies;
+    private final InvitationPersonalizations personalizations;
+    private final CouplePhotos photos;
+    private final ProjectEntitlements entitlements;
 
     public InvitationEditingService(InvitationRepository invitations, WeddingEventRepository events,
             CustomerRepository customers, TemplateService templates,
@@ -57,7 +66,8 @@ public class InvitationEditingService {
             PlatformTransactionManager transactionManager,
             CurrentCustomer currentCustomer,
             @Value("${app.assets.root:${app.storage.location}}") String storageLocation,
-            AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles,CeremonyService ceremonies) {
+            AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles,CeremonyService ceremonies,
+            InvitationPersonalizations personalizations,CouplePhotos photos, ProjectEntitlements entitlements) {
         this.invitations = invitations;
         this.events = events;
         this.customers = customers;
@@ -69,6 +79,8 @@ public class InvitationEditingService {
         this.storage = Path.of(storageLocation).toAbsolutePath().normalize();
         this.assetPublication=assetPublication;this.assetCatalog=assetCatalog;this.generationFiles=generationFiles;
         this.ceremonies=ceremonies;
+        this.personalizations=personalizations;this.photos=photos;
+        this.entitlements=entitlements;
     }
 
     // Expensive rendering must not inherit a caller's open database transaction.
@@ -89,14 +101,20 @@ public class InvitationEditingService {
             Snapshot snapshot = Snapshot.of(invitation);
             String code = request.getTemplateCode() == null
                     ? invitation.getTemplate().getTemplateCode() : request.getTemplateCode();
+            entitlements.requireInvitation(id, customerId, Feature.CARD);
+            if (PremiumFamilies.forCard(code) != null) entitlements.requireInvitation(id, customerId, Feature.PREMIUM);
             InvitationTemplate template = activeTemplate(code);
+            Design design=personalizations.forInvitation(id);
+            if (design != null) entitlements.requireInvitation(id, customerId, Feature.PERSONALIZE);
+            if(design!=null && !design.card().equals(code))
+                throw error(HttpStatus.CONFLICT,"Create a new Studio draft to change a personalized template");
             WeddingEvent event = new WeddingEvent(null,
                     value(request.getBrideName(), snapshot.bride()),
                     value(request.getGroomName(), snapshot.groom()),
                     value(request.getWeddingDate(), snapshot.date()),
                     value(request.getVenue(), snapshot.venue()),
                     value(request.getCity(), snapshot.city()));
-            return new Prepared(snapshot, event, template.getId(), code, invitation.cardLanguage());
+            return new Prepared(snapshot, event, template.getId(), code, invitation.cardLanguage(),design);
         });
 
         Path directory = null;
@@ -106,8 +124,9 @@ public class InvitationEditingService {
             Files.createDirectories(storage);
             directory = Files.createTempDirectory(storage, "invitation-" + id + "-v-");
             Path output = directory;
-            InvitationRenderer.GeneratedFiles files = renderer.render(
-                    prepared.event(), id, prepared.templateCode(), output, prepared.language());
+            InvitationRenderer.GeneratedFiles files = prepared.design()==null?renderer.render(
+                    prepared.event(), id, prepared.templateCode(), output, prepared.language()):renderer.render(
+                    prepared.event(), id, prepared.templateCode(), output, prepared.language(),photos.art(prepared.design()));
             verifyFile(files.png(), output.resolve("invitation-" + id + ".png"));
             verifyFile(files.pdf(), output.resolve("invitation-" + id + ".pdf"));
             generationFiles.validate(id,output,files);
@@ -201,7 +220,7 @@ public class InvitationEditingService {
         return new ResponseStatusException(status, reason);
     }
 
-    private record Prepared(Snapshot snapshot, WeddingEvent event, Long templateId, String templateCode, CardLanguage language) {}
+    private record Prepared(Snapshot snapshot, WeddingEvent event, Long templateId, String templateCode, CardLanguage language,Design design) {}
 
     // Compared under a DB row lock; changed event IDs and immutable file paths act as a revision token.
     private record Snapshot(Long eventId, Long customerId, Long templateId, String status,

@@ -1,5 +1,6 @@
 package com.invitemagic.cinematic;
 
+import com.invitemagic.personalization.Personalization;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -37,6 +38,10 @@ final class VideoPlans {
     }
 
     VideoSnapshot capture(long invitation, VideoDtos.Submit request, int maxSeconds) {
+        return capture(invitation,request,maxSeconds,null);
+    }
+
+    VideoSnapshot capture(long invitation, VideoDtos.Submit request, int maxSeconds,Personalization.Design design) {
         var options=request.options();
         var template=registry.find(options.templateCode(),options.templateVersion());
         var source=reader.read(invitation,options,template);
@@ -44,18 +49,24 @@ final class VideoPlans {
                 request.snapshotFingerprint().getBytes(StandardCharsets.US_ASCII))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Cinematic storyboard changed; reload before previewing");
         }
-        return freeze(template,resolver.resolve(template.template(),source),source.locale(),request.musicCode(),maxSeconds);
+        return freeze(template,resolver.resolve(template.template(),source),source.locale(),request.musicCode(),maxSeconds,design);
     }
 
     VideoSnapshot freeze(CinematicTemplateRegistry.Registered template,SceneResolver.Plan plan,String locale,
             String musicCode,int maxSeconds) {
+        return freeze(template,plan,locale,musicCode,maxSeconds,null);
+    }
+
+    VideoSnapshot freeze(CinematicTemplateRegistry.Registered template,SceneResolver.Plan plan,String locale,
+            String musicCode,int maxSeconds,Personalization.Design design) {
+        Personalization.validatePinned(design,template.template().templateCode(),template.template().templateVersion());
         var scenes=plan.scenes().stream().map(scene->new VideoSnapshot.Scene(scene.manifest().sceneKey(),
                 scene.manifest().kind(),scene.layoutAssetId(),VideoSnapshotCodec.digest(template.artwork(scene.layoutAssetId())),
                 scene.manifest().durationMs(),scene.manifest().transitionOut().durationMs(),
                 scene.manifest().motion(),scene.text())).toList();
-        var snapshot=new VideoSnapshot(VideoSnapshot.SCHEMA,VideoSnapshot.ENGINE,template.template().templateCode(),
+        var snapshot=new VideoSnapshot(design==null?VideoSnapshot.SCHEMA:VideoSnapshot.PERSONALIZED_SCHEMA,VideoSnapshot.ENGINE,template.template().templateCode(),
                 template.template().templateVersion(),template.digest(),fonts,locale,VideoSnapshot.PROFILE,
-                musicCode,music.select(musicCode),plan.storyboard().totalDurationMs(),scenes,plan.storyboard().warnings());
+                musicCode,music.select(musicCode),plan.storyboard().totalDurationMs(),scenes,plan.storyboard().warnings(),design);
         try { VideoTimeline.of(snapshot,maxSeconds); }
         catch(VideoFailure e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Video storyboard exceeds render limits"); }
         return snapshot;
@@ -63,10 +74,12 @@ final class VideoPlans {
 
     CinematicTemplateRegistry.Registered pinned(VideoSnapshot source) {
         try {
-            if(source.schemaVersion()!=VideoSnapshot.SCHEMA || !VideoSnapshot.ENGINE.equals(source.engineRevision())
+            int schema=source.personalization()==null?VideoSnapshot.SCHEMA:VideoSnapshot.PERSONALIZED_SCHEMA;
+            if(source.schemaVersion()!=schema || !VideoSnapshot.ENGINE.equals(source.engineRevision())
                     || !VideoSnapshot.PROFILE.equals(source.profile()) || !fonts.equals(source.fontDigests())) throw unavailable();
             var template=registry.find(source.templateCode(),source.templateVersion());
             if(!template.digest().equals(source.templateDigest())) throw unavailable();
+            Personalization.validatePinned(source.personalization(),source.templateCode(),source.templateVersion());
             for(var scene : source.scenes()) {
                 if(!VideoSnapshotCodec.digest(template.artwork(scene.asset())).equals(scene.assetDigest())) throw unavailable();
             }

@@ -25,12 +25,21 @@ public class PreviewPngRenderer {
     }
 
     public byte[] render(String svg) {
+        return render(svg,null);
+    }
+
+    public byte[] render(String svg,java.util.function.Consumer<BufferedImage> overlay) {
         if (!renders.tryAcquire()) throw busy();
         try {
             if (svg.length() > limits.maxSvgBytes()) throw new IllegalArgumentException("Preview SVG exceeds limit");
             byte[] source = svg.getBytes(StandardCharsets.UTF_8);
             if (source.length > limits.maxSvgBytes()) throw new IllegalArgumentException("Preview SVG exceeds limit");
             PNGTranscoder transcoder = new PNGTranscoder() {
+                @Override public void writeImage(BufferedImage image,TranscoderOutput output)
+                        throws org.apache.batik.transcoder.TranscoderException {
+                    if(overlay!=null) overlay.accept(image);
+                    super.writeImage(image,output);
+                }
                 @Override public BufferedImage createImage(int width, int height) {
                     if (width < 1 || height < 1 || width > limits.maxWidth() || height > limits.maxHeight()
                             || (long) width * height > limits.maxPixels()) {
@@ -41,6 +50,10 @@ public class PreviewPngRenderer {
             };
             transcoder.addTranscodingHint(PNGTranscoder.KEY_MAX_WIDTH, (float) limits.maxWidth());
             transcoder.addTranscodingHint(PNGTranscoder.KEY_MAX_HEIGHT, (float) limits.maxHeight());
+            if(overlay!=null) {
+                transcoder.addTranscodingHint(PNGTranscoder.KEY_EXECUTE_ONLOAD,Boolean.FALSE);
+                transcoder.addTranscodingHint(PNGTranscoder.KEY_ALLOW_EXTERNAL_RESOURCES,Boolean.FALSE);
+            }
             try (var input = new ByteArrayInputStream(source); var output = new LimitedOutput(limits.maxPngBytes())) {
                 transcoder.transcode(new TranscoderInput(input), new TranscoderOutput(output));
                 return output.toByteArray();

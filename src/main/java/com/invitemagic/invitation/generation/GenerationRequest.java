@@ -3,6 +3,7 @@ package com.invitemagic.invitation.generation;
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.invitation.dto.CreateInvitationRequest;
 import com.invitemagic.rendering.CardLanguage;
+import com.invitemagic.personalization.Personalization;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
@@ -14,10 +15,13 @@ import org.springframework.web.server.ResponseStatusException;
 
 /** Canonical meaningful payload; legacy claimed customer fields never affect ownership or identity. */
 public record GenerationRequest(String bride, String groom, LocalDate date, String venue, String city, String code,
-        CardLanguage language) {
+        CardLanguage language,Personalization.Design design) {
     public static GenerationRequest of(CreateInvitationRequest r) {
+        return of(r,null);
+    }
+    public static GenerationRequest of(CreateInvitationRequest r,Personalization.Design design) {
         return new GenerationRequest(normalize(r.brideName()), normalize(r.groomName()), r.weddingDate(),
-                normalize(r.venue()), normalize(r.city()), normalize(r.templateCode()), CardLanguage.from(r.language()));
+                normalize(r.venue()), normalize(r.city()), normalize(r.templateCode()), CardLanguage.from(r.language()),design);
     }
     private static String normalize(String value) {
         return value == null || value.isBlank() ? null : Normalizer.normalize(value.strip(), Normalizer.Form.NFC);
@@ -32,9 +36,14 @@ public record GenerationRequest(String bride, String groom, LocalDate date, Stri
             }
             // The original encoding identifies English, including operations saved before V003.
             if (language != CardLanguage.EN) out.writeUTF(language.code());
+            if (design!=null) out.writeUTF("personalization-v1:"+Personalization.fingerprint(design));
             return hash(HexFormat.of().formatHex(bytes.toByteArray()));
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
+    public static String studioKey(UUID draftId) {
+        return UUID.nameUUIDFromBytes(("studio:card:v1:" + draftId).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
     public static String keyHash(String key, boolean required) {
         if (key == null) {
             if (required) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");

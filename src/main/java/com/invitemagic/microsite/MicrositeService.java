@@ -1,6 +1,8 @@
 package com.invitemagic.microsite;
 
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
+import com.invitemagic.billing.BillingSettings.Feature;
 import com.invitemagic.cinematic.PublishedVideos;
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.event.WeddingEventRepository;
@@ -45,14 +47,15 @@ class MicrositeService {
     private final InvitationShareService shares;
     private final InvitationGuestRepository guests;
     private final RsvpSettingsRepository rsvp;
+    private final ProjectEntitlements entitlements;
 
     MicrositeService(MicrositeStore store, MicrositeOrigin origin, CurrentCustomer current,
             InvitationRepository invitations, WeddingEventRepository weddings, CeremonyService ceremonies,
             AssetVersionRepository cards, StoredInvitationFiles cardFiles, PublishedVideos videos, InvitationShareService shares,
-            InvitationGuestRepository guests, RsvpSettingsRepository rsvp) {
+            InvitationGuestRepository guests, RsvpSettingsRepository rsvp, ProjectEntitlements entitlements) {
         this.store = store; this.origin = origin; this.current = current; this.invitations = invitations;
         this.weddings = weddings; this.ceremonies = ceremonies; this.cards = cards; this.cardFiles = cardFiles; this.videos = videos;
-        this.shares = shares; this.guests = guests; this.rsvp = rsvp;
+        this.shares = shares; this.guests = guests; this.rsvp = rsvp; this.entitlements = entitlements;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -103,6 +106,7 @@ class MicrositeService {
             if (!requestDigest.equals(retry.get().requestDigest())) throw stale();
             return result(site.slug(), retry.get());
         }
+        entitlements.requireInvitation(id, current.customerId(), Feature.WEBSITE);
         if (input.version() != site.version()) throw stale();
         if (!site.draft().names() || !site.draft().date()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Approve both names and the wedding date before publishing");
@@ -122,6 +126,7 @@ class MicrositeService {
         validate(input, key);
         Invitation invitation = owned(id, false);
         if (store.retry(id, key).isPresent()) return;
+        entitlements.requireInvitation(id, current.customerId(), Feature.WEBSITE);
         Site site = site(id);
         if (input.version() != site.version()) throw stale();
         Snapshot prepared = snapshot(invitation, invitation.getEvent(), site, false);
@@ -160,7 +165,9 @@ class MicrositeService {
         return new Published(row.content(), row.id());
     }
 
-    boolean isPublic(String slug) { return validSlug(slug) && store.isActive(slug); }
+    boolean isPublic(String slug) {
+        return validSlug(slug) && store.active(slug).filter(row -> entitlements.publishedWebsitePermitted(row.invitationId())).isPresent();
+    }
 
     record Media(long invitation, long customer, AssetReference card, String videoJob, String digest) {}
 
@@ -266,7 +273,8 @@ class MicrositeService {
 
     private Publication active(String slug) {
         if (!validSlug(slug)) throw missing();
-        return store.active(slug).orElseThrow(MicrositeModels::missing);
+        return store.active(slug).filter(row -> entitlements.publishedWebsitePermitted(row.invitationId()))
+                .orElseThrow(MicrositeModels::missing);
     }
 
     private PublishResult result(String slug, Publication publication) {

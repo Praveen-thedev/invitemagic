@@ -12,7 +12,14 @@ export type Payload={
   cardLanguage:Language;sceneLanguage:Language;events:DraftEvent[];
   captionLanguage:MessageLanguage;tone:MessageTone;caption:string|null;hashtag:string|null;
   includeHashtag:boolean;closing:string|null;music:string|null;
+  personalization?:Personalization|null;
 };
+export type Crop={x:number;y:number;zoom:number};
+export type Personalization={version:1;palette:string;font:string;monogram:'DEFAULT'|'HIDE'|'AUTO'|'CUSTOM';initials:string|null;
+  firstFamily:string|null;secondFamily:string|null;photo:string|null;crop:Crop|null};
+export type DesignCapability={version:1;card:string;video:string;videoVersion:number;photo:boolean;aspect:string|null;
+  fonts:string[];palettes:{id:string;swatches:string[]}[]};
+export type CouplePhoto={id:string;width:number;height:number};
 export type Draft={id:string;revision:number;step:Step;status:'DRAFT'|'SUBMITTING'|'SUBMITTED';payload:Payload;
   fingerprint:string|null;invitationId:number|null;videoJobId:string|null;updatedAt:string};
 type Summary=Pick<Draft,'id'|'step'|'status'|'invitationId'|'updatedAt'>&{format:Payload['format']};
@@ -23,7 +30,7 @@ export const studioPath=(id:string,step:Step|'generation')=>'/invitations/studio
 
 export const studioApi={
   list:(page:number,signal:AbortSignal)=>request<{drafts:Summary[];hasMore:boolean}>(base+'?page='+page,{auth:true,signal}),
-  capabilities:(signal:AbortSignal)=>request<{formats:Payload['format'][];rendererAvailable:boolean}>(base+'/capabilities',{auth:true,signal}),
+  capabilities:(signal:AbortSignal)=>request<{formats:Payload['format'][];rendererAvailable:boolean;personalization?:DesignCapability[]}>(base+'/capabilities',{auth:true,signal}),
   create:()=>request<Draft>(base,{auth:true,method:'POST'}),
   get:(id:string,signal?:AbortSignal)=>request<Draft>(path(id),{auth:true,signal}),
   operation:(id:string,signal:AbortSignal)=>request<Draft>(path(id)+'/operation',{auth:true,signal}),
@@ -41,4 +48,10 @@ export const studioApi={
     auth:true,method:'POST',headers:{'Idempotency-Key':id},body:{revision,fingerprint},
   }),
   resume:(id:string)=>request<Draft>(path(id)+'/operation',{auth:true,method:'POST'}),
+  photos:(id:string,signal:AbortSignal)=>request<CouplePhoto[]>(path(id)+'/photos',{auth:true,signal}),
+  uploadPhoto:(id:string,key:string,file:File)=>request<CouplePhoto>(path(id)+'/photos',{
+    auth:true,method:'POST',headers:{'Idempotency-Key':key,'X-Photo-Consent':'true'},body:file,
+  }),
+  photo:(id:string,photo:string)=>path(id)+'/photos/'+encodeURIComponent(photo),
+  removePhoto:(id:string,photo:string)=>request<void>(path(id)+'/photos/'+encodeURIComponent(photo),{auth:true,method:'DELETE'}),
 };

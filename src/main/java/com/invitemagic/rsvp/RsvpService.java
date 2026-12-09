@@ -1,5 +1,7 @@
 package com.invitemagic.rsvp;
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
+import com.invitemagic.billing.BillingSettings.Feature;
 import com.invitemagic.invitation.*;
 import com.invitemagic.sharing.InvitationShareService;
 import org.springframework.stereotype.Service;
@@ -17,8 +19,9 @@ public class RsvpService {
     private final CurrentCustomer current;
     private final InvitationShareService shares;
     private final com.invitemagic.guest.InvitationGuestRepository guests;
-    public RsvpService(InvitationRsvpRepository responses,RsvpSettingsRepository settings,InvitationRepository invitations,CurrentCustomer current,InvitationShareService shares,com.invitemagic.guest.InvitationGuestRepository guests) {
-        this.responses=responses; this.settings=settings; this.invitations=invitations; this.current=current; this.shares=shares; this.guests=guests;
+    private final ProjectEntitlements entitlements;
+    public RsvpService(InvitationRsvpRepository responses,RsvpSettingsRepository settings,InvitationRepository invitations,CurrentCustomer current,InvitationShareService shares,com.invitemagic.guest.InvitationGuestRepository guests,ProjectEntitlements entitlements) {
+        this.responses=responses; this.settings=settings; this.invitations=invitations; this.current=current; this.shares=shares; this.guests=guests;this.entitlements=entitlements;
     }
     @Transactional
     public RsvpDtos.Acknowledgement submitGuest(String token,com.invitemagic.guest.GuestDtos.Reply reply) {
@@ -80,6 +83,7 @@ public class RsvpService {
     @Transactional
     public RsvpDtos.Settings configure(Long id,RsvpDtos.Settings request) {
         invitations.findOwnedForUpdate(id,current.customerId()).orElseThrow(()->current.notFound(id));
+        if (request.enabled()) entitlements.requireInvitation(id,current.customerId(),Feature.RSVP);
         RsvpSettings config=settings.findById(id).orElseGet(()->new RsvpSettings(id));
         config.configure(request.enabled(),request.deadline(),request.maxPartySize()); settings.save(config);
         return request;

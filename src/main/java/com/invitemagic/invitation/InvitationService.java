@@ -39,11 +39,11 @@ public class InvitationService {
 
     public InvitationResponse createInvitation(
             CreateInvitationRequest request) throws Exception {
-        return generation.create(request,null);
+        return generation.createDirect(request,null);
     }
 
     public InvitationResponse createInvitation(CreateInvitationRequest request,String key) {
-        return generation.create(request,key);
+        return generation.createDirect(request,key);
     }
 
     @Transactional(readOnly = true)

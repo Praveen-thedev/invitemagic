@@ -7,6 +7,9 @@ import {useLocale} from '../../i18n/locale';
 import {VideoRenderPanel} from '../cinematic/VideoRenderPanel';
 import {whatsappUrl} from '../messaging/InvitationMessaging';
 import {CoupleStep,DesignStep,EventsStep,PersonalizeStep} from './StudioSteps';
+import {DesignPersonalization} from './DesignPersonalization';
+import {billingApi,type Feature} from '../billing/billingApi';
+import {ProjectPurchase} from '../billing/Payments';
 import {steps,studioApi,studioPath,type Draft,type Payload,type Reviewed,type Step} from './studioApi';
 import {useStudioDraft} from './useStudioDraft';
 
@@ -101,6 +104,15 @@ function Wizard({initial,requestedStep}:{initial:Draft;requestedStep:string}){
   const form=useRef<HTMLFormElement|null>(null);
   const step=steps.find(item=>item===requestedStep);
   const current=step?steps.indexOf(step):-1;
+  const billing=useQuery({queryKey:['billing-access',draft.id],queryFn:()=>billingApi.project(draft.id),
+    enabled:step==='review'&&draft.status==='DRAFT',staleTime:0});
+  const catalog=useQuery({queryKey:['templates'],queryFn:api.templates,enabled:step==='review'&&!!billing.data?.access.purchaseRequired});
+  const required:Feature[]=['CARD'];
+  if(payload.format==='BOTH')required.push('VIDEO');
+  if(catalog.data?.some(template=>template.templateCode===payload.cardTemplate&&template.family))required.push('PREMIUM');
+  if(payload.personalization)required.push('PERSONALIZE');
+  const canSubmit=!!billing.data&&(!billing.data.access.purchaseRequired||
+    !!catalog.data&&required.every(feature=>billing.data.access.features.includes(feature)));
 
   useEffect(()=>()=>controller.current?.abort(),[requestedStep]);
   useEffect(()=>{
@@ -219,6 +231,7 @@ function Wizard({initial,requestedStep}:{initial:Draft;requestedStep:string}){
             {step==='couple'&&<CoupleStep value={payload} onChange={change}/>}
             {step==='events'&&<EventsStep value={payload} onChange={change}/>}
             {step==='personalize'&&<>
+              <DesignPersonalization id={draft.id} value={payload} onChange={change} save={()=>flush('personalize',true)}/>
               <PersonalizeStep value={payload} onChange={change}/>
               <button type="button" onClick={requestCaption}>{t('studio.previewCaption')}</button>
               {caption&&<>
@@ -227,8 +240,14 @@ function Wizard({initial,requestedStep}:{initial:Draft;requestedStep:string}){
                   onClick={()=>change({...payload,hashtag:tag})}>{tag}</button>)}</div>
               </>}
             </>}
-            {step==='review'&&<ReviewStep id={draft.id} value={payload} result={review} requestReview={requestReview}
-              chooseHashtag={hashtag=>change({...payload,hashtag})} submit={submit}/>}
+            {step==='review'&&<>
+              <Alert error={billing.error||catalog.error}/>
+              <ReviewStep id={draft.id} value={payload} result={review} requestReview={requestReview}
+                chooseHashtag={hashtag=>change({...payload,hashtag})} submit={submit} canSubmit={canSubmit}/>
+              {review&&billing.data?.access.purchaseRequired&&catalog.data&&!canSubmit&&
+                <ProjectPurchase access={billing.data} required={required} draft={draft.id}
+                  save={async()=> (await flush('review',true)).revision}/>}
+            </>}
           </fieldset>
           <div className="actions studio-footer">
             {current>0&&<button type="button" disabled={action.pending} onClick={()=>go(steps[current-1])}>{t('studio.back')}</button>}
@@ -243,8 +262,8 @@ function Wizard({initial,requestedStep}:{initial:Draft;requestedStep:string}){
   </>;
 }
 
-function ReviewStep({id,value,result,requestReview,chooseHashtag,submit}:{
-  id:string;value:Payload;result:Reviewed|null;requestReview:()=>void;chooseHashtag:(hashtag:string)=>void;submit:()=>void;
+function ReviewStep({id,value,result,requestReview,chooseHashtag,submit,canSubmit}:{
+  id:string;value:Payload;result:Reviewed|null;requestReview:()=>void;chooseHashtag:(hashtag:string)=>void;submit:()=>void;canSubmit:boolean;
 }){
   const {t}=useLocale();
   const [scene,setScene]=useState('');
@@ -276,7 +295,7 @@ function ReviewStep({id,value,result,requestReview,chooseHashtag,submit}:{
         {result.storyboard?.warnings.includes('UNSUPPORTED_GLYPHS')&&<p>{t('studio.glyphs')}</p>}
         {value.format==='BOTH'&&!result.rendererAvailable&&<p className="notice">{t('studio.videoUnavailable')}</p>}
         <p>{t('studio.reviewHelp')}</p>
-        <button type="button" className="button" disabled={value.format==='BOTH'&&!result.rendererAvailable}
+        <button type="button" className="button" disabled={!canSubmit||(value.format==='BOTH'&&!result.rendererAvailable)}
           onClick={submit}>{t('studio.generate')}</button>
       </>}
     </div>

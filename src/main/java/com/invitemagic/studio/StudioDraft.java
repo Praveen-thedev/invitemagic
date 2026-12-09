@@ -3,6 +3,8 @@ package com.invitemagic.studio;
 import com.invitemagic.event.ceremony.CeremonyDtos;
 import com.invitemagic.event.ceremony.CeremonyType;
 import com.invitemagic.invitation.dto.CreateInvitationRequest;
+import com.invitemagic.personalization.Personalization.Settings;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
@@ -37,7 +39,14 @@ public final class StudioDraft {
             @NotNull @Pattern(regexp="en|hi|hi-Latn") String captionLanguage,
             @NotNull @Pattern(regexp="[A-Z_]{1,24}") String tone,
             @Size(max=6000) String caption, @Size(max=161) String hashtag, boolean includeHashtag,
-            @Size(max=300) String closing, @Pattern(regexp="[A-Z][A-Z0-9_]{2,39}") String music) {
+            @Size(max=300) String closing, @Pattern(regexp="[A-Z][A-Z0-9_]{2,39}") String music,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Settings personalization) {
+        public Payload(Format format,String cardTemplate,String videoTemplate,Integer videoVersion,String bride,String groom,
+                LocalDate date,String venue,String city,String cardLanguage,String sceneLanguage,List<Event> events,
+                String captionLanguage,String tone,String caption,String hashtag,boolean includeHashtag,String closing,String music) {
+            this(format,cardTemplate,videoTemplate,videoVersion,bride,groom,date,venue,city,cardLanguage,sceneLanguage,events,
+                    captionLanguage,tone,caption,hashtag,includeHashtag,closing,music,null);
+        }
         static Payload empty() {
             return new Payload(Format.CARD,null,null,null,null,null,null,null,null,
                     "en","en",List.of(),"en","SIMPLE",null,null,false,null,null);

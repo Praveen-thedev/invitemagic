@@ -22,12 +22,16 @@ public class TemplateCatalogValidator implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        var unavailable = templates.unavailableActiveTemplateCodes();
+        var unavailable = templates.unavailableActiveTemplates();
         if (!unavailable.isEmpty()) {
             if (failOnUnavailable) {
                 throw new IllegalStateException("Active template designs are unavailable: " + unavailable);
             }
             log.warn("Active template designs are unavailable and excluded from the catalog: {}", unavailable);
+        }
+        var missing = templates.missingTemplateCodes();
+        if (!missing.isEmpty()) {
+            log.warn("Bundled template codes missing from the database: {}. See the template catalog seed runbook.", missing);
         }
     }
 }

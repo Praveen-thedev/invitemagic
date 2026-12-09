@@ -1,6 +1,8 @@
 package com.invitemagic.studio;
 
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
+import com.invitemagic.personalization.CouplePhotos;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -19,11 +21,15 @@ class StudioDraftStore {
     private final JdbcClient db;
     private final CurrentCustomer customer;
     private final JsonMapper json;
+    private final CouplePhotos photos;
+    private final ProjectEntitlements entitlements;
 
-    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json) {
+    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos, ProjectEntitlements entitlements) {
         this.db=db;
         this.customer=customer;
         this.json=json;
+        this.photos=photos;
+        this.entitlements=entitlements;
     }
 
     @Transactional
@@ -37,6 +43,7 @@ class StudioDraftStore {
         UUID id=UUID.randomUUID();
         db.sql("INSERT INTO invitation_studio_drafts(id,customer_id,payload) VALUES (?,?,?)")
                 .params(id.toString(),owner,json.writeValueAsString(Payload.empty())).update();
+        entitlements.register(id, owner);
         return read(id,false).view();
     }
 
@@ -67,6 +74,8 @@ class StudioDraftStore {
     @Transactional
     View save(UUID id, Save save) {
         var original=editable(read(id,true),save.revision());
+        var personalization=save.payload().personalization();
+        if(personalization!=null && personalization.photo()!=null) photos.pin(id,personalization.photo());
         boolean unchanged=original.view().payload().equals(save.payload()) && original.view().step().equals(save.step());
         db.sql("""
             UPDATE invitation_studio_drafts SET payload=?,step=?,revision=revision+?,
@@ -80,8 +89,10 @@ class StudioDraftStore {
     @Transactional
     void discard(UUID id, long revision) {
         editable(read(id,true),revision);
+        entitlements.ensureDiscardable(id, customer.customerId());
         db.sql("UPDATE invitation_studio_drafts SET status='DISCARDED',updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND customer_id=?")
                 .params(id.toString(),customer.customerId()).update();
+        photos.releaseUnused(id,null);
     }
 
     @Transactional
@@ -100,6 +111,9 @@ class StudioDraftStore {
             if(!key.toString().equals(row.key())) throw stale();
             return draft;
         }
+        var payload = draft.payload();
+        entitlements.requireDraft(id, customer.customerId(), ProjectEntitlements.required(
+                payload.cardTemplate(), payload.video(), payload.personalization() != null));
         try {
             db.sql("""
                 UPDATE invitation_studio_drafts SET submission_key=?,status='SUBMITTING',updated_at=CURRENT_TIMESTAMP(6)
@@ -119,10 +133,12 @@ class StudioDraftStore {
     }
 
     void finish(UUID id, String job) {
+        var settings=read(id,false).view().payload().personalization();
         db.sql("""
             UPDATE invitation_studio_drafts SET status='SUBMITTED',video_job_id=?,updated_at=CURRENT_TIMESTAMP(6)
             WHERE id=? AND customer_id=?
             """).param(job).param(id.toString()).param(customer.customerId()).update();
+        photos.releaseUnused(id,settings==null?null:settings.photo());
     }
 
     static Row editable(Row row, long revision) {

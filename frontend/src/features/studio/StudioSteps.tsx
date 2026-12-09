@@ -7,6 +7,7 @@ import {messageTones} from '../messaging/InvitationMessaging';
 import type {MessageTone} from '../../types/api';
 import {studioApi,type DraftEvent,type Payload} from './studioApi';
 import {designName,FamilyMeta,FamilyThumbnail,useFamilyFilter} from '../templates/FamilyCatalog';
+import {capabilityFor} from './DesignPersonalization';
 
 export type StudioFields={value:Payload;onChange:(next:Payload)=>void};
 const nullable=(value:string)=>value||null;
@@ -18,9 +19,14 @@ export function DesignStep({value,onChange}:StudioFields){
   const movies=useQuery({queryKey:['cinematic-templates'],queryFn:({signal})=>api.cinematicTemplates(signal),enabled:value.format==='BOTH'});
   const filtered=useFamilyFilter(cards.data??[]);
   const selected=cards.data?.find(item=>item.templateCode===value.cardTemplate);
+  function setDesign(next:Payload){
+    if(value.personalization&&(next.cardTemplate!==value.cardTemplate||!capabilityFor(capabilities.data?.personalization,next))){
+      if(window.confirm(t('personal.confirmDesign')))onChange({...next,personalization:null});
+    } else onChange(next);
+  }
   const chooseCard=(code:string)=>{
     const family=cards.data?.find(card=>card.templateCode===code)?.family;
-    onChange({...value,cardTemplate:nullable(code),...(family?{
+    setDesign({...value,cardTemplate:nullable(code),...(family?{
       videoTemplate:family.cinematicCode,videoVersion:family.cinematicVersion,
     }:{})});
   };
@@ -30,7 +36,7 @@ export function DesignStep({value,onChange}:StudioFields){
       <fieldset className="studio-formats"><legend>{t('studio.output')}</legend>
         {(['CARD','BOTH','VIDEO'] as const).map(format=><label key={format}>
           <input type="radio" name="format" checked={value.format===format} disabled={format==='VIDEO'}
-            onChange={()=>onChange({...value,format})}/>
+            onChange={()=>setDesign({...value,format})}/>
           <span><strong>{t(`studio.${format}`)}</strong><small>{t(`studio.${format}Help`)}</small></span>
         </label>)}
       </fieldset>
@@ -46,7 +52,7 @@ export function DesignStep({value,onChange}:StudioFields){
       {value.format==='BOTH'&&<Field label={t('cinematic.template')}>
         <select required value={value.videoTemplate?value.videoTemplate+'/'+value.videoVersion:''} onChange={e=>{
           const match=movies.data?.find(item=>item.templateCode+'/'+item.templateVersion===e.target.value);
-          if(match)onChange({...value,videoTemplate:match.templateCode,videoVersion:match.templateVersion});
+          if(match)setDesign({...value,videoTemplate:match.templateCode,videoVersion:match.templateVersion});
         }}>
           <option value="" disabled>{t('ui.chooseADesign')}</option>
           {movies.data?.map(movie=><option key={movie.templateCode+'/'+movie.templateVersion}

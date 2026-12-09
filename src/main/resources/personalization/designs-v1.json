@@ -1,0 +1,18 @@
+[
+  {
+    "card": "FLORAL_ROMANCE_CARD", "video": "FLORAL_ROMANCE_01", "videoVersion": 1,
+    "photo": true, "fonts": ["LORA", "LORA_ITALIC"], "ink": "#365447", "accent": "#B97383",
+    "palettes": [
+      {"id": "ORIGINAL", "swatches": ["#FFF8ED", "#E8B7BA", "#365447"], "colors": {}},
+      {"id": "LAVENDER", "swatches": ["#FBF6FC", "#C6A8D4", "#493A61"], "colors": {"#FFF8ED":"#FBF6FC", "#F5E6DF":"#EDE3F4", "#365447":"#493A61", "#B97383":"#89629E", "#E8B7BA":"#C6A8D4", "#D99BA7":"#BA96CB", "#F2CCC9":"#E8D5ED", "#D5A9A3":"#C0A3CB", "#DCC2B7":"#CDB8D5"}}
+    ]
+  },
+  {
+    "card": "BLACK_GOLD_CARD", "video": "BLACK_GOLD_01", "videoVersion": 1,
+    "photo": false, "fonts": ["LORA", "LORA_ITALIC"], "ink": "#F4E9D4", "accent": "#C6A15B",
+    "palettes": [
+      {"id": "ORIGINAL", "swatches": ["#19191D", "#C6A15B", "#F4E9D4"], "colors": {}},
+      {"id": "MIDNIGHT", "swatches": ["#14263F", "#DBA883", "#FFF2E4"], "colors": {"#19191D":"#14263F", "#101015":"#0B182B", "#F4E9D4":"#FFF2E4", "#C6A15B":"#DBA883", "#F2D89C":"#F0C8AC"}}
+    ]
+  }
+]

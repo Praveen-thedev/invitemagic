@@ -19,9 +19,10 @@ async function response(path:string,options:Options={}):Promise<Response> {
   headers.set('Accept-Language', language);
   if(options.auth){if(!accessToken)throw new ApiError(401,translate("ui.pleaseSignInToContinue"));headers.set('Authorization',`Bearer ${accessToken}`);}
   const multipart=options.body instanceof FormData;
-  if(options.body!==undefined&&!multipart)headers.set('Content-Type','application/json');
+  const binary=options.body instanceof Blob;
+  if(options.body!==undefined&&!multipart)headers.set('Content-Type',binary?'application/octet-stream':'application/json');
   let result:Response;
-  try {result=await fetch(apiUrl(path),{method:options.method||'GET',headers,body:options.body===undefined?undefined:multipart?options.body as FormData:JSON.stringify(options.body),signal:options.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});}
+  try {result=await fetch(apiUrl(path),{method:options.method||'GET',headers,body:options.body===undefined?undefined:multipart||binary?options.body as FormData|Blob:JSON.stringify(options.body),signal:options.signal,credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});}
   catch(error){if(error instanceof DOMException&&error.name==='AbortError')throw error;throw new ApiError(0,message("ui.unableToConnectCheckYourConnectionAndTry"));}
   if(!result.ok){
     let detail=message("ui.theRequestCouldNotBeCompleted");

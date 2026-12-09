@@ -1,8 +1,10 @@
 package com.invitemagic.invitation.generation;
 
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectEntitlements;
 import com.invitemagic.invitation.dto.*;
 import com.invitemagic.rendering.InvitationRenderer;
+import com.invitemagic.personalization.Personalization.Art;
 import com.invitemagic.template.TemplateService;
 import jakarta.validation.Validator;
 import org.slf4j.*;
@@ -29,23 +31,40 @@ public class InvitationGenerationService {
     private final GenerationProperties policy;
     private final Clock clock;
     private final Validator validator;
+    private final ProjectEntitlements entitlements;
     private final Semaphore renders;
     private final Set<Long> localRenders=ConcurrentHashMap.newKeySet();
     public InvitationGenerationService(CurrentCustomer current,TemplateService templates,GenerationTransactions transactions,
             GenerationFiles files,InvitationRenderer renderer,GenerationHeartbeat heartbeat,GenerationPublisher publisher,GenerationProperties policy,
-            @Qualifier("generationClock") Clock clock,Validator validator) {
+            @Qualifier("generationClock") Clock clock,Validator validator,ProjectEntitlements entitlements) {
         this.current=current; this.templates=templates; this.transactions=transactions; this.files=files;
         this.renderer=renderer; this.heartbeat=heartbeat; this.publisher=publisher; this.policy=policy; this.clock=clock; this.validator=validator;
         renders=new Semaphore(policy.maxConcurrentRenders());
+        this.entitlements=entitlements;
+    }
+
+    @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    public InvitationResponse createDirect(CreateInvitationRequest request, String key) {
+        return run(request, key, null, true);
     }
     @Transactional(propagation=Propagation.NOT_SUPPORTED)
     public InvitationResponse create(CreateInvitationRequest request,String key) {
+        return create(request,key,null);
+    }
+
+    @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    public InvitationResponse create(CreateInvitationRequest request,String key,Art art) {
+        return run(request, key, art, false);
+    }
+
+    private InvitationResponse run(CreateInvitationRequest request, String key, Art art, boolean direct) {
         Long customer=current.customerId();
         if (!validator.validate(request).isEmpty()) throw error(400,"Invalid invitation request");
         String keyHash=GenerationRequest.keyHash(key,policy.requireKey());
-        GenerationRequest data=GenerationRequest.of(request);
+        GenerationRequest data=GenerationRequest.of(request,art==null?null:art.design());
         String fingerprint=data.fingerprint();
         var prior=transactions.inspect(customer,keyHash,fingerprint);
+        if (direct && prior == null) entitlements.requireExistingGenerationPath();
         if (prior!=null && (prior.state().equals("GENERATED") || localRenders.contains(prior.operationId())
                 || (prior.state().equals("PROCESSING") && prior.leaseUntil().isAfter(clock.instant())))) return response(prior);
         if (!renders.tryAcquire()) throw error(503,"Invitation generation capacity reached; retry with the same key");
@@ -53,7 +72,7 @@ public class InvitationGenerationService {
         try {
             // Availability may transcode a sample once. It must occur outside transaction A.
             Long template=templates.requireAvailableActiveTemplate(data.code()).getId();
-            renderer.preflightLayout(data.renderEvent(),data.code(),data.language());
+            renderer.preflightLayout(data.renderEvent(),data.code(),data.language(),data.design());
             GenerationTransactions.Claim reservation=null;
             for (int attempt=0;attempt<3;attempt++) {
                 try { reservation=transactions.claim(customer,keyHash,fingerprint,data,template); break; }
@@ -72,7 +91,8 @@ public class InvitationGenerationService {
                 pair=recoverReady(claim.invitationId(),reservation.previousToken());
                 if (pair==null) {
                     var stage=files.stage(claim.invitationId(),claim.token());
-                    var generated=renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language());
+                    var generated=art==null?renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language())
+                            :renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language(),art);
                     files.validate(claim.invitationId(),stage,generated);
                     pair=files.ready(claim.invitationId(),claim.token(),stage);
                 }

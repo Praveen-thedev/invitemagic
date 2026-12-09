@@ -84,22 +84,22 @@ public class SecurityConfiguration {
                                 && ("/actuator/health/liveness".equals(request.getRequestURI())
                                 || "/actuator/health/readiness".equals(request.getRequestURI())
                                 || "/actuator/health/video".equals(request.getRequestURI()))).permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/webhooks/razorpay").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/shares/*/rsvps").permitAll()
                         .requestMatchers(HttpMethod.GET,"/api/v1/public/guests/*/invitation","/api/v1/public/guests/*/image","/api/v1/public/guests/*/pdf").permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/v1/public/guests/*/rsvp").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app.css", "/app.js").permitAll()
                         .requestMatchers(HttpMethod.GET,"/templates","/templates/*","/register","/login","/dashboard","/account",
-                                "/invitations","/invitations/new","/invitations/*","/invitations/*/edit",
+                                "/orders","/orders/*","/invitations","/invitations/new","/invitations/*","/invitations/*/edit",
                                 "/invitations/*/guests","/invitations/*/rsvps","/invitations/*/cinematic",
                                 "/invitations/new/studio","/invitations/studio/*/*","/i/*","/g/*","/invitations/*/website","/w/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/weddings/*", "/api/v1/public/weddings/*/guest", "/api/v1/public/weddings/*/assets/*",
                                 "/api/v1/public/wedding-fonts/v1/lora.ttf", "/api/v1/public/wedding-fonts/v1/devanagari.ttf").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/v1/public/weddings/*/assets/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invitations/*", "/api/v1/public/invitations/*/image", "/api/v1/public/invitations/*/pdf").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/templates", "/api/v1/templates/*/preview").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/templates", "/api/v1/templates/*/preview", "/api/v1/packages").permitAll()
                         .requestMatchers("/api/v1/invitations", "/api/v1/invitations/**", "/api/v1/studio/drafts", "/api/v1/studio/drafts/**", "/api/v1/cinematic/templates",
-                                "/api/v1/cinematic/music",
+                                "/api/v1/cinematic/music", "/api/v1/orders", "/api/v1/orders/**",
                                 "/api/v1/me", "/api/v1/me/**")
                         .hasRole("CUSTOMER")
                         .anyRequest().denyAll())

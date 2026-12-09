@@ -22,6 +22,12 @@ test('discoverable bilingual collection, lazy samples and keyboard catalog filte
   const catalog=await first.json() as Array<{templateCode:string;family?:{cinematicCode:string}}>;
   expect(catalog.filter(card=>card.family)).toHaveLength(5);
   expect(catalog.some(card=>card.templateCode==='ROYAL_GOLD')).toBeTruthy();
+  if(process.env.E2E_COMPLETE_CATALOG==='true'){
+    expect(catalog.map(card=>card.templateCode).sort()).toEqual([
+      'BLACK_GOLD_CARD','BOTANICAL','DIVINE_HERITAGE_CARD','FLORAL_ROMANCE_CARD',
+      'MODERN_ELEGANCE_CARD','ROYAL_GOLD','ROYAL_MAROON','ROYAL_PALACE_CARD',
+    ]);
+  }
   const variant='/api/v1/templates/FLORAL_ROMANCE_CARD/preview?size=thumbnail';
   const thumbnail=await request.get(variant+'&language=hi');
   expect(thumbnail.status()).toBe(200);
@@ -29,7 +35,7 @@ test('discoverable bilingual collection, lazy samples and keyboard catalog filte
   expect((await thumbnail.body()).length).toBeLessThan(128*1024);
   await page.goto('/templates');
   const entries=page.locator('.template-card');
-  await expect(entries).toHaveCount(6);
+  await expect(entries).toHaveCount(catalog.length);
   for(const image of await entries.locator('img').all()){
     await image.scrollIntoViewIfNeeded();
     await expect.poll(()=>image.evaluate((element:HTMLImageElement)=>element.naturalWidth)).toBeGreaterThan(0);
@@ -51,6 +57,10 @@ test('discoverable bilingual collection, lazy samples and keyboard catalog filte
   await expect(entries.getByRole('heading',{name:'श्याम और स्वर्ण'})).toBeVisible();
   await expect(entries).toHaveCount(1);
   await page.getByRole('searchbox',{name:'डिज़ाइन खोजें'}).fill('');
+  if(process.env.E2E_COMPLETE_CATALOG==='true'){
+    await expect(entries.getByRole('heading',{name:'हरियाली से सजा विवाह'})).toBeVisible();
+    await expect(entries.getByRole('heading',{name:'शाही मरून विवाह'})).toBeVisible();
+  }
   for(const image of await entries.locator('img').all()){
     await image.scrollIntoViewIfNeeded();
     await expect.poll(()=>image.evaluate((element:HTMLImageElement)=>element.naturalWidth)).toBeGreaterThan(0);
@@ -58,6 +68,20 @@ test('discoverable bilingual collection, lazy samples and keyboard catalog filte
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.evaluate(()=>window.scrollTo(0,0));
   await page.screenshot({path:info.outputPath('premium-mobile.png'),fullPage:true});
+  if(process.env.E2E_COMPLETE_CATALOG==='true'){
+    for(const [code,name] of [['BOTANICAL','हरियाली से सजा विवाह'],['ROYAL_MAROON','शाही मरून विवाह']]){
+      await entries.getByRole('link',{name:new RegExp(name)}).click();
+      await expect(page).toHaveURL(new RegExp(`/templates/${code}$`));
+      const hindiPreview=page.waitForResponse(response=>response.url().endsWith(`/${code}/preview?language=hi`));
+      await page.getByLabel('निमंत्रण की भाषा').selectOption('hi');
+      expect((await hindiPreview).status()).toBe(200);
+      const preview=page.getByRole('img',{name,exact:true});
+      await expect.poll(()=>preview.evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(1080);
+      await expect(page.getByRole('link',{name:'इसे अपना बनाएँ'}))
+        .toHaveAttribute('href',`/invitations/new?template=${code}&language=hi`);
+      await page.getByRole('link',{name:'सभी डिज़ाइन'}).click();
+    }
+  }
 });
 
 test('premium variant resumes through Task 5 and plays a private browser render',async({page,request},info)=>{

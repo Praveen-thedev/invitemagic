@@ -3,6 +3,7 @@ package com.invitemagic.cinematic;
 import com.invitemagic.event.ceremony.CeremonyDtos;
 import com.invitemagic.event.ceremony.CeremonyType;
 import com.invitemagic.invitation.generation.GenerationRequest;
+import com.invitemagic.personalization.Personalization;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
@@ -13,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 /** Draft previews use detached values. Final submission still reads the owned invitation. */
 @Service
 public class StudioCinema {
-    public record Design(String code,int version,String locale,String captionLanguage,String hashtag,String closing,String music) {}
+    public record Design(String code,int version,String locale,String captionLanguage,String hashtag,String closing,String music,
+            Personalization.Design personalization) {}
     private final CinematicTemplateRegistry templates;
     private final SceneResolver resolver;
     private final SceneRenderer renderer;
@@ -39,17 +41,17 @@ public class StudioCinema {
     public Object preflight(GenerationRequest card,List<CeremonyDtos.Item> events,Design design,String fingerprint) {
         var template=template(design);
         var plan=resolve(card,events,design,fingerprint,template);
-        plans.freeze(template,plan,design.locale(),design.music(),limits.maxSeconds());
-        renderer.validateStudioLayout(plan,design.locale());
+        plans.freeze(template,plan,design.locale(),design.music(),limits.maxSeconds(),design.personalization());
+        renderer.validateStudioLayout(plan,design.locale(),design.personalization());
         return plan.storyboard();
     }
 
-    public byte[] still(GenerationRequest card,List<CeremonyDtos.Item> events,Design design,String fingerprint,String key) {
+    public byte[] still(GenerationRequest card,List<CeremonyDtos.Item> events,Design design,String fingerprint,String key,Personalization.Art art) {
         var template=template(design);
         var scene=resolve(card,events,design,fingerprint,template).scenes().stream()
                 .filter(item->item.manifest().sceneKey().equals(key)).findFirst()
                 .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Cinematic scene not found"));
-        return renderer.render(template,scene,design.locale());
+        return renderer.render(template,scene,design.locale(),art);
     }
 
     public String enqueue(long invitation,String key,Design design,GenerationRequest card,List<CeremonyDtos.Item> events) {
@@ -63,7 +65,7 @@ public class StudioCinema {
             if(same) same=IntStream.range(0,events.size()).allMatch(i->sameEvent(events.get(i),live.ceremonies().get(i)));
             if(!same) throw new ResponseStatusException(HttpStatus.CONFLICT,"Wedding details changed after Studio review");
             return new VideoDtos.Submit(options,live.sourceFingerprint(),design.music());
-        }).id();
+        },design.personalization()).id();
     }
 
     private static boolean sameEvent(CeremonyDtos.Item draft,WeddingRenderSnapshot.Ceremony live) {

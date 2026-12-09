@@ -3,6 +3,7 @@ package com.invitemagic.invitation.generation;
 import com.invitemagic.auth.CurrentCustomer;
 import com.invitemagic.invitation.dto.*;
 import com.invitemagic.rendering.InvitationRenderer;
+import com.invitemagic.personalization.Personalization.Art;
 import com.invitemagic.template.TemplateService;
 import jakarta.validation.Validator;
 import org.slf4j.*;
@@ -40,10 +41,15 @@ public class InvitationGenerationService {
     }
     @Transactional(propagation=Propagation.NOT_SUPPORTED)
     public InvitationResponse create(CreateInvitationRequest request,String key) {
+        return create(request,key,null);
+    }
+
+    @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    public InvitationResponse create(CreateInvitationRequest request,String key,Art art) {
         Long customer=current.customerId();
         if (!validator.validate(request).isEmpty()) throw error(400,"Invalid invitation request");
         String keyHash=GenerationRequest.keyHash(key,policy.requireKey());
-        GenerationRequest data=GenerationRequest.of(request);
+        GenerationRequest data=GenerationRequest.of(request,art==null?null:art.design());
         String fingerprint=data.fingerprint();
         var prior=transactions.inspect(customer,keyHash,fingerprint);
         if (prior!=null && (prior.state().equals("GENERATED") || localRenders.contains(prior.operationId())
@@ -53,7 +59,7 @@ public class InvitationGenerationService {
         try {
             // Availability may transcode a sample once. It must occur outside transaction A.
             Long template=templates.requireAvailableActiveTemplate(data.code()).getId();
-            renderer.preflightLayout(data.renderEvent(),data.code(),data.language());
+            renderer.preflightLayout(data.renderEvent(),data.code(),data.language(),data.design());
             GenerationTransactions.Claim reservation=null;
             for (int attempt=0;attempt<3;attempt++) {
                 try { reservation=transactions.claim(customer,keyHash,fingerprint,data,template); break; }
@@ -72,7 +78,8 @@ public class InvitationGenerationService {
                 pair=recoverReady(claim.invitationId(),reservation.previousToken());
                 if (pair==null) {
                     var stage=files.stage(claim.invitationId(),claim.token());
-                    var generated=renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language());
+                    var generated=art==null?renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language())
+                            :renderer.render(data.renderEvent(),claim.invitationId(),data.code(),stage,claim.language(),art);
                     files.validate(claim.invitationId(),stage,generated);
                     pair=files.ready(claim.invitationId(),claim.token(),stage);
                 }

@@ -1,5 +1,6 @@
 package com.invitemagic.cinematic;
 
+import com.invitemagic.personalization.Personalization;
 import com.invitemagic.auth.CurrentCustomer;
 import com.invitemagic.invitation.InvitationRepository;
 import java.util.UUID;
@@ -40,6 +41,11 @@ class VideoAdmission {
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
     Job submitWithSnapshot(long invitation,String key,Supplier<Submit> input) {
+        return submitWithSnapshot(invitation,key,input,null);
+    }
+
+    @Transactional(isolation=Isolation.REPEATABLE_READ)
+    Job submitWithSnapshot(long invitation,String key,Supplier<Submit> input,Personalization.Design design) {
         if(key==null || !key.matches("[A-Za-z0-9._-]{1,100}")) {
             throw error(HttpStatus.BAD_REQUEST,"Invalid video idempotency key");
         }
@@ -48,6 +54,8 @@ class VideoAdmission {
         long customer=owner(invitation);
         var request=codec.normalize(input.get());
         String hash=codec.requestHash(request);
+        if(design!=null) hash=VideoSnapshotCodec.digest((hash+":"+Personalization.fingerprint(design))
+                .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         var existing=jobs.existing(invitation,customer,key);
         if(existing.isPresent()) {
             var prior=existing.get();
@@ -66,7 +74,7 @@ class VideoAdmission {
                 }
             };
         }
-        var snapshot=plans.capture(invitation,request,limits.maxSeconds());
+        var snapshot=plans.capture(invitation,request,limits.maxSeconds(),design);
         String id=UUID.randomUUID().toString();
         jobs.insert(invitation,customer,key,hash,id,UUID.randomUUID().toString(),snapshot,codec.encode(snapshot));
         return found(invitation,customer,id).job();

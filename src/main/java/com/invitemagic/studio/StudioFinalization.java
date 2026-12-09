@@ -16,10 +16,12 @@ class StudioFinalization {
     private final StudioCinema cinema;
     private final InvitationGenerationService generation;
     private final StudioPublication publication;
+    private final com.invitemagic.personalization.CouplePhotos photos;
 
     StudioFinalization(StudioDraftStore drafts,StudioPreview preview,StudioCinema cinema,
-            InvitationGenerationService generation,StudioPublication publication) {
+            InvitationGenerationService generation,StudioPublication publication,com.invitemagic.personalization.CouplePhotos photos) {
         this.drafts=drafts; this.preview=preview; this.cinema=cinema; this.generation=generation; this.publication=publication;
+        this.photos=photos;
     }
 
     View submit(UUID id,Submit request,UUID key) {
@@ -41,7 +43,7 @@ class StudioFinalization {
         var confirmed=confirmed(row,draft.fingerprint());
         if(draft.invitationId()==null) {
             String generationKey=UUID.nameUUIDFromBytes(("studio:card:v1:"+id).getBytes(StandardCharsets.UTF_8)).toString();
-            var card=generation.create(draft.payload().card(),generationKey);
+            var card=generation.create(draft.payload().card(),generationKey,photos.art(confirmed.style()));
             if(!"GENERATED".equals(card.status())) return drafts.read(id,false).view();
             publication.attach(id,card.invitationId(),confirmed);
         }

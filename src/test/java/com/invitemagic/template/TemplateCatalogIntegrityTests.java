@@ -77,6 +77,11 @@ class TemplateCatalogIntegrityTests {
     }
 
     @Test void everyAdvertisedTemplateProducesRealPreviewPngAndPdf() throws Exception {
+        var restored = List.of("BOTANICAL", "ROYAL_MAROON");
+        for (String code : restored) {
+            if (!em.createQuery("select t.templateCode from InvitationTemplate t", String.class)
+                    .getResultList().contains(code)) fixture(code, true);
+        }
         var catalog = json.readTree(mvc.perform(get("/api/v1/templates"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertFalse(catalog.isEmpty(), "Expected at least ROYAL_GOLD in the configured catalog");
@@ -89,6 +94,13 @@ class TemplateCatalogIntegrityTests {
                     .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
                     .andReturn().getResponse().getContentAsByteArray();
             assertNotNull(ImageIO.read(new ByteArrayInputStream(preview)), code);
+            if (restored.contains(code)) {
+                byte[] hindi = mvc.perform(get(template.get("previewUrl").asText()).param("language", "hi"))
+                        .andExpect(status().isOk()).andExpect(content().contentType("image/png"))
+                        .andReturn().getResponse().getContentAsByteArray();
+                assertNotNull(ImageIO.read(new ByteArrayInputStream(hindi)), code);
+                assertFalse(java.util.Arrays.equals(preview, hindi), code);
+            }
 
             var created = json.readTree(mvc.perform(post("/api/v1/invitations")
                     .contentType("application/json").content(body(code)))
@@ -103,6 +115,7 @@ class TemplateCatalogIntegrityTests {
             }
         }
         assertTrue(goldSeen, "ROYAL_GOLD must remain advertised and renderable");
+        for (String code : restored) assertTrue(catalog.toString().contains('"' + code + '"'), code);
     }
 
     @Test void unavailableAndInactiveDesignsAreHiddenAndRejectedBeforeCreation() throws Exception {
@@ -110,7 +123,7 @@ class TemplateCatalogIntegrityTests {
         String inactive = fixture(false);
         String catalog = mvc.perform(get("/api/v1/templates")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        for (String code : List.of(unsupported, inactive, "ROYAL_MAROON", "BOTANICAL", "DOES_NOT_EXIST")) {
+        for (String code : List.of(unsupported, inactive, "FLORAL_PASTEL", "DOES_NOT_EXIST")) {
             assertFalse(catalog.contains('"' + code + '"'), code);
             long count = invitations.count();
             long events = em.createQuery("select count(e) from WeddingEvent e", Long.class).getSingleResult();
@@ -123,8 +136,11 @@ class TemplateCatalogIntegrityTests {
     }
 
     private String fixture(boolean active) {
+        return fixture("TEST_" + UUID.randomUUID(), active);
+    }
+
+    private String fixture(String code, boolean active) {
         var template = BeanUtils.instantiateClass(InvitationTemplate.class);
-        String code = "TEST_" + UUID.randomUUID();
         template.setTemplateCode(code);
         template.setTemplateName(code);
         template.setCategory("WEDDING");

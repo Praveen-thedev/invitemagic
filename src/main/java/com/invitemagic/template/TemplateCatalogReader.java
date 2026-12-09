@@ -18,6 +18,11 @@ public class TemplateCatalogReader {
     }
 
     @Transactional(readOnly = true)
+    public List<String> templateCodes() {
+        return repository.findTemplateCodes();
+    }
+
+    @Transactional(readOnly = true)
     public InvitationTemplate activeTemplate(String code) {
         return repository.findByTemplateCodeAndActiveTrue(code).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or inactive template"));

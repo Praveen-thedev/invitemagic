@@ -7,6 +7,7 @@ import {useLocale} from '../../i18n/locale';
 import {VideoRenderPanel} from '../cinematic/VideoRenderPanel';
 import {whatsappUrl} from '../messaging/InvitationMessaging';
 import {CoupleStep,DesignStep,EventsStep,PersonalizeStep} from './StudioSteps';
+import {DesignPersonalization} from './DesignPersonalization';
 import {steps,studioApi,studioPath,type Draft,type Payload,type Reviewed,type Step} from './studioApi';
 import {useStudioDraft} from './useStudioDraft';
 
@@ -219,6 +220,7 @@ function Wizard({initial,requestedStep}:{initial:Draft;requestedStep:string}){
             {step==='couple'&&<CoupleStep value={payload} onChange={change}/>}
             {step==='events'&&<EventsStep value={payload} onChange={change}/>}
             {step==='personalize'&&<>
+              <DesignPersonalization id={draft.id} value={payload} onChange={change} save={()=>flush('personalize',true)}/>
               <PersonalizeStep value={payload} onChange={change}/>
               <button type="button" onClick={requestCaption}>{t('studio.previewCaption')}</button>
               {caption&&<>

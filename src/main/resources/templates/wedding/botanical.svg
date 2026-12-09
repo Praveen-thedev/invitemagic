@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFFDF4"/>
+      <stop offset="1" stop-color="#EEF1DE"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#3D6548"/>
+      <stop offset="1" stop-color="#A1AE6B"/>
+    </linearGradient>
+    <g id="sprig">
+      <path d="M0 280C44 229 71 167 77 100C80 64 89 40 115 12" fill="none" stroke="#496E50" stroke-width="3"/>
+      <path d="M42 224C3 219-24 193-30 154C8 159 37 181 42 224ZM59 188C83 146 112 131 143 138C128 172 94 196 59 188ZM70 150C30 144 13 117 16 84C54 96 69 119 70 150ZM76 112C98 73 123 59 156 66C149 96 115 116 76 112ZM85 71C57 55 50 30 57 6C83 21 93 44 85 71ZM106 24C109-6 129-25 153-31C155-6 138 14 106 24Z" fill="url(#leaf)"/>
+      <path d="M42 224L-16 168M59 188l64-37M70 150l-45-51M76 112l65-34M85 71L61 19M106 24l35-40" fill="none" stroke="#F6F3D9" stroke-width="1.4" opacity=".56"/>
+    </g>
+    <g id="olive">
+      <path d="M0 245C57 194 72 99 20 0" fill="none" stroke="#668359" stroke-width="2.5"/>
+      <path d="M28 209C-2 186-23 158-18 132C12 139 37 169 28 209ZM46 176C61 145 85 129 111 127C103 153 75 174 46 176ZM49 136C15 118 1 95 6 72C32 81 48 103 49 136ZM46 102C55 77 74 59 96 53C97 78 72 100 46 102ZM32 58C4 43-8 23-6 4C18 14 31 31 32 58Z" fill="#8B9F64"/>
+      <g fill="#C19B5B"><circle cx="58" cy="119" r="4"/><circle cx="66" cy="113" r="3"/><circle cx="20" cy="178" r="3.5"/></g>
+    </g>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#paper)"/>
+  <rect x="48" y="49" width="984" height="1252" rx="8" fill="none" stroke="#A1A978" stroke-width="1.5"/>
+  <rect x="59" y="60" width="962" height="1230" rx="5" fill="none" stroke="#C0A978" stroke-width="1" opacity=".65"/>
+  <g opacity=".92">
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig" transform="translate(68 374) rotate(-12) scale(1.02 -1.02)"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#olive" transform="translate(92 266) rotate(-73) scale(.86 -.86)"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#sprig" transform="translate(1012 976) rotate(-12) scale(-1.02 1.02)"/>
+    <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#olive" transform="translate(988 1084) rotate(-73) scale(-.86 .86)"/>
+  </g>
+  <g fill="none" stroke="#9A834E" stroke-width="1.6">
+    <path d="M496 161h29m30 0h29m-44-8 8 8-8 8-8-8Z"/>
+    <path d="M384 371h104m104 0h104m-176 0c9-13 31-13 40 0-9 13-31 13-40 0Z"/>
+    <path d="M461 1169h60m38 0h60m-79-7 7 7-7 7-7-7Z"/>
+  </g>
+  <text x="540" y="209" data-top="192" data-width="618" data-height="57" font-size="32" data-min="23" data-lines="1" fill="#486044">{{CARD_FAMILY}}</text>
+  <text x="540" y="308" data-top="257" data-width="710" data-height="101" font-size="71" data-min="36" data-lines="2" fill="#254735">{{CARD_TITLE}}</text>
+  <text x="540" y="488" data-top="394" data-width="744" data-height="151" font-size="86" data-min="25" data-lines="3" fill="#254735">{{BRIDE_NAME}}</text>
+  <text x="540" y="583" data-top="554" data-width="350" data-height="52" font-size="39" data-min="25" data-lines="1" fill="#55663C">{{CARD_AND}}</text>
+  <text x="540" y="697" data-top="614" data-width="744" data-height="151" font-size="86" data-min="25" data-lines="3" fill="#254735">{{GROOM_NAME}}</text>
+  <text x="540" y="821" data-top="791" data-width="657" data-height="64" font-size="33" data-min="22" data-lines="2" fill="#486044">{{CARD_INVITE}}</text>
+  <text x="540" y="902" data-top="870" data-width="680" data-height="73" font-size="44" data-min="26" data-lines="2" fill="#254735">{{WEDDING_DATE}}</text>
+  <text x="540" y="1023" data-top="962" data-width="600" data-height="147" font-size="36" data-min="22" data-lines="4" fill="#334C36">{{VENUE}}</text>
+  <text x="540" y="1223" data-top="1197" data-width="650" data-height="59" font-size="29" data-min="22" data-lines="2" fill="#486044">{{CARD_FOOTER}}</text>
+</svg>

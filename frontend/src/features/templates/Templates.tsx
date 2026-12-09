@@ -4,7 +4,7 @@ import {Link,useParams} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import {api} from '../../api/client';
 import {Alert,Empty,Heading,Image,Loading,Field} from '../../components/UI';
-import {designName,FamilyMeta,FamilyThumbnail,useFamilyFilter} from './FamilyCatalog';
+import {designDescription,designName,FamilyMeta,FamilyThumbnail,useFamilyFilter} from './FamilyCatalog';
 export function Templates(){
   const {language,t}=useLocale();
   const query=useQuery({queryKey:['templates'],queryFn:api.templates});
@@ -17,7 +17,7 @@ export function Templates(){
       <Link to={`/templates/${design.templateCode}`}>
         <FamilyThumbnail design={design}/><FamilyMeta design={design}/>
         <h2>{designName(design,language)}</h2>
-        {design.family&&<p>{design.family.description[language]}</p>}
+        {designDescription(design,language)&&<p>{designDescription(design,language)}</p>}
         <span className="text-link">{t("ui.exploreThisDesign")} <span aria-hidden="true">↗</span></span>
       </Link>
     </article>)}</div>
@@ -34,7 +34,7 @@ export function TemplateDetail(){
       <Image path={previewPath(template.previewUrl,cardLanguage)} alt={designName(template,language)}/>
       <div>
         <FamilyMeta design={template}/><h1>{designName(template,language)}</h1>
-        <p className="lede">{template.family?.description[language]??t("ui.yourNamesYourMomentBeautifullyBroughtTogether")}</p>
+        <p className="lede">{designDescription(template,language)??t("ui.yourNamesYourMomentBeautifullyBroughtTogether")}</p>
         <Field label={t('invitation.create.cardLanguage')}><select value={cardLanguage} onChange={e=>setCardLanguage(e.target.value as Language)}>
           <option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option>
         </select></Field>

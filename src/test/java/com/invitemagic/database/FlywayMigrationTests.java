@@ -24,7 +24,7 @@ class FlywayMigrationTests {
         for(String command:sql.split(";"))if(!command.isBlank())sql(url,command);
     }
     private SortedMap<String,String> snapshot(String url)throws Exception{try(var c=open(url)){return SchemaInventory.snapshot(c);}}
-    private String fresh()throws Exception{String url=DisposableMysql.create("fresh");assertEquals(10,flyway(url).migrate().migrationsExecuted);return url;}
+    private String fresh()throws Exception{String url=DisposableMysql.create("fresh");assertEquals(9,flyway(url).migrate().migrationsExecuted);return url;}
 
     @Test void premiumReferenceInstallPreservesExistingRowsAndInactiveChoices() throws Exception {
         String url=fresh();
@@ -92,7 +92,7 @@ class FlywayMigrationTests {
         sql(url, "INSERT INTO customers(phone_number) VALUES('988000000000017')");
         sql(url, "INSERT INTO wedding_events(customer_id,bride_name,groom_name,wedding_date,venue) VALUES(1,'Bride','Groom','2099-02-15','Palace')");
         sql(url, "INSERT INTO invitations(event_id,template_id,status,png_path) VALUES(1,1,'GENERATED','old.png')");
-        assertEquals(3,flyway(url).migrate().migrationsExecuted);
+        assertEquals(2,flyway(url).migrate().migrationsExecuted);
         flyway(url).validate();
         try(var conn=open(url); var query=conn.createStatement(); var rows=query.executeQuery("""
                 SELECT png_path, (SELECT COUNT(*) FROM wedding_microsites),
@@ -110,7 +110,7 @@ class FlywayMigrationTests {
         Flyway.configure().configuration(flyway(url).getConfiguration()).target("8").load().migrate();
         sql(url,"INSERT INTO customers(phone_number) VALUES('988000000000018')");
         sql(url,"INSERT INTO invitation_studio_drafts(id,customer_id,revision,payload) VALUES(UUID(),1,4,JSON_OBJECT('format','CARD'))");
-        assertEquals(2,flyway(url).migrate().migrationsExecuted);
+        assertEquals(1,flyway(url).migrate().migrationsExecuted);
         flyway(url).validate();
         try(var connection=open(url);var query=connection.createStatement();var rows=query.executeQuery("""
                 SELECT revision,JSON_UNQUOTE(JSON_EXTRACT(payload,'$.format')),
@@ -124,8 +124,7 @@ class FlywayMigrationTests {
 
     @Test void repairsUntrackedV009MicrositeDriftBeforeExplicitAdoption() throws Exception {
         String untracked = DisposableMysql.create("untracked");
-        String canonical = DisposableMysql.create("canonical");
-        Flyway.configure().configuration(flyway(canonical).getConfiguration()).target("9").load().migrate();
+        String canonical = fresh();
         String addPublicationForeignKey = """
                 ALTER TABLE wedding_microsites ADD CONSTRAINT fk_microsite_active_publication
                     FOREIGN KEY (invitation_id, active_publication)
@@ -176,20 +175,15 @@ class FlywayMigrationTests {
         assertEquals(List.of(), SchemaInventory.differences(snapshot(canonical), snapshot(untracked)));
 
         Flyway.configure().configuration(flyway(untracked).getConfiguration()).baselineVersion("9").load().baseline();
-        assertEquals(1, flyway(untracked).migrate().migrationsExecuted);
+        assertEquals(0, flyway(untracked).migrate().migrationsExecuted);
         flyway(untracked).validate();
         assertEquals(0, flyway(untracked).migrate().migrationsExecuted);
         try (var connection = open(untracked); var query = connection.createStatement()) {
-            try (var history = query.executeQuery("SELECT version,type,checksum,success FROM flyway_schema_history ORDER BY installed_rank")) {
+            try (var history = query.executeQuery("SELECT version,type,checksum,success FROM flyway_schema_history")) {
                 assertTrue(history.next());
                 assertEquals("9", history.getString(1));
                 assertEquals("BASELINE", history.getString(2));
                 assertNull(history.getObject(3));
-                assertTrue(history.getBoolean(4));
-                assertTrue(history.next());
-                assertEquals("010", history.getString(1));
-                assertEquals("SQL", history.getString(2));
-                assertNotNull(history.getObject(3));
                 assertTrue(history.getBoolean(4));
                 assertFalse(history.next());
             }
@@ -219,9 +213,9 @@ class FlywayMigrationTests {
         return url;
     }
     @Test void freshHistoryConstraintsAndRepeatMigrate()throws Exception{
-        String url=fresh();assertEquals(30,snapshot(url).size());assertEquals(0,flyway(url).migrate().migrationsExecuted);flyway(url).validate();
+        String url=fresh();assertEquals(23,snapshot(url).size());assertEquals(0,flyway(url).migrate().migrationsExecuted);flyway(url).validate();
         try(var c=open(url);var q=c.createStatement()){
-            try(var r=q.executeQuery("SELECT version,checksum,success FROM flyway_schema_history WHERE type='SQL' ORDER BY installed_rank")){for(int i=1;i<=10;i++){assertTrue(r.next());assertEquals(i,Integer.parseInt(r.getString(1)));assertNotNull(r.getObject(2));assertTrue(r.getBoolean(3));}assertFalse(r.next());}
+            try(var r=q.executeQuery("SELECT version,checksum,success FROM flyway_schema_history WHERE type='SQL' ORDER BY installed_rank")){for(int i=1;i<=9;i++){assertTrue(r.next());assertEquals(i,Integer.parseInt(r.getString(1)));assertNotNull(r.getObject(2));assertTrue(r.getBoolean(3));}assertFalse(r.next());}
             try(var r=q.executeQuery("SELECT COUNT(*) FROM templates")){r.next();assertEquals(0,r.getInt(1),"Schema migrations must not invent catalog data");}
         }
         sql(url,"INSERT INTO templates(template_code,template_name) VALUES('ROYAL_GOLD','Royal Gold Wedding')"); // disposable fixture only
@@ -260,7 +254,7 @@ class FlywayMigrationTests {
         var before=fixtureRows(legacy);
         assertThrows(FlywayException.class,()->flyway(legacy).migrate());
         Flyway.configure().configuration(flyway(legacy).getConfiguration()).baselineVersion("1").load().baseline();
-        assertEquals(9,flyway(legacy).migrate().migrationsExecuted);flyway(legacy).validate();
+        assertEquals(8,flyway(legacy).migrate().migrationsExecuted);flyway(legacy).validate();
         assertEquals(before,fixtureRows(legacy));
         try(var c=open(legacy);var q=c.createStatement();var r=q.executeQuery("SELECT status,png_path,pdf_path,png_key,language FROM invitations WHERE id=1")){assertTrue(r.next());assertEquals("GENERATED",r.getString(1));assertEquals("historic.png",r.getString(2));assertEquals("historic.pdf",r.getString(3));assertNull(r.getString(4));assertEquals("en",r.getString(5));}
         assertEquals(List.of(),SchemaInventory.differences(snapshot(fresh()),snapshot(legacy)));
@@ -268,7 +262,7 @@ class FlywayMigrationTests {
         String v2 = DisposableMysql.create("storage");
         Flyway.configure().configuration(flyway(v2).getConfiguration()).target("2").load().migrate();
         assertEquals(List.of(),SchemaInventory.differences(snapshot(v2),snapshot(task4)));
-        Flyway.configure().configuration(flyway(task4).getConfiguration()).baselineVersion("2").load().baseline();assertEquals(8,flyway(task4).migrate().migrationsExecuted);flyway(task4).validate();
+        Flyway.configure().configuration(flyway(task4).getConfiguration()).baselineVersion("2").load().baseline();assertEquals(7,flyway(task4).migrate().migrationsExecuted);flyway(task4).validate();
         // Structural drift is a separate check from Flyway checksum validation.
         sql(task4,"ALTER TABLE invitation_guests DROP CHECK chk_guest_seats");assertFalse(SchemaInventory.differences(snapshot(fresh()),snapshot(task4)).isEmpty());
     }
@@ -280,7 +274,7 @@ class FlywayMigrationTests {
         sql(url, "INSERT INTO wedding_events(customer_id,bride_name,groom_name,wedding_date,venue) VALUES(1,'Bride','Groom','2099-02-15','Venue')");
         sql(url, "INSERT INTO invitations(event_id,template_id,status,png_path,pdf_path,language) "
                 + "VALUES(1,1,'GENERATED','old.png','old.pdf','hi')");
-        assertEquals(7, flyway(url).migrate().migrationsExecuted);
+        assertEquals(6, flyway(url).migrate().migrationsExecuted);
         flyway(url).validate();
         try (var connection = open(url); var query = connection.createStatement()) {
             try (var row = query.executeQuery("SELECT png_path,pdf_path,language FROM invitations WHERE id=1")) {
@@ -316,7 +310,7 @@ class FlywayMigrationTests {
                 + "VALUES(1,'hi','SIMPLE','à¤¸à¤¾à¤¦à¤° à¤†à¤®à¤‚à¤¤à¥à¤°à¤£','#à¤¶à¥à¤­à¤µà¤¿à¤µà¤¾à¤¹',NOW(6),NOW(6),0)");
         sql(url, "INSERT INTO invitation_asset_versions(id,invitation_id,customer_id,state,reserved_bytes,created_at) "
                 + "VALUES('b7759228-da69-4d12-aea1-194f5ca24fc1',1,1,'PUBLISHED',0,NOW(6))");
-        assertEquals(6, flyway(url).migrate().migrationsExecuted);
+        assertEquals(5, flyway(url).migrate().migrationsExecuted);
         flyway(url).validate();
         try (var connection = open(url); var query = connection.createStatement()) {
             try (var row = query.executeQuery("SELECT w.ceremony_schedule_version,i.png_path,i.pdf_path,i.language,"
@@ -355,7 +349,7 @@ class FlywayMigrationTests {
         sql(url,"INSERT INTO wedding_events(customer_id,bride_name,groom_name,wedding_date,venue,ceremony_schedule_version) VALUES(1,'Bride','Groom','2099-02-15','Palace',1)");
         sql(url,"INSERT INTO invitations(event_id,template_id,status,png_path,pdf_path) VALUES(1,1,'GENERATED','legacy.png','legacy.pdf')");
         sql(url,"INSERT INTO wedding_ceremonies(wedding_event_id,ceremony_type,title,ceremony_date,display_order,created_at,updated_at,version) VALUES(1,'WEDDING','Ceremony','2099-02-15',0,NOW(),NOW(),0)");
-        assertEquals(5,flyway(url).migrate().migrationsExecuted);
+        assertEquals(4,flyway(url).migrate().migrationsExecuted);
         flyway(url).validate();
         try(var connection=open(url);var query=connection.createStatement();
             var result=query.executeQuery("""
@@ -380,7 +374,7 @@ class FlywayMigrationTests {
         Flyway.configure().configuration(flyway(url).getConfiguration()).target("6").load().migrate();
         sql(url,"INSERT INTO customers(phone_number) VALUES('988000000000016')");
         var before=fixtureRows(url);
-        assertEquals(4,flyway(url).migrate().migrationsExecuted);
+        assertEquals(3,flyway(url).migrate().migrationsExecuted);
         assertEquals(before,fixtureRows(url));
         assertEquals(0,flyway(url).migrate().migrationsExecuted);
         String insert="INSERT INTO invitation_studio_drafts(id,customer_id,revision,payload) VALUES";

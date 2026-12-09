@@ -25,6 +25,8 @@ class StudioDraftStore {
     private final ProjectEntitlements entitlements;
 
     StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos, ProjectEntitlements entitlements) {
+
+    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos) {
         this.db=db;
         this.customer=customer;
         this.json=json;

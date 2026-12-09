@@ -42,7 +42,7 @@ class StudioFinalization {
         if(draft.status()!=State.SUBMITTING) throw stale();
         var confirmed=confirmed(row,draft.fingerprint());
         if(draft.invitationId()==null) {
-            String generationKey=GenerationRequest.studioKey(id);
+            String generationKey=UUID.nameUUIDFromBytes(("studio:card:v1:"+id).getBytes(StandardCharsets.UTF_8)).toString();
             var card=generation.create(draft.payload().card(),generationKey,photos.art(confirmed.style()));
             if(!"GENERATED".equals(card.status())) return drafts.read(id,false).view();
             publication.attach(id,card.invitationId(),confirmed);

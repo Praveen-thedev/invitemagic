@@ -46,9 +46,14 @@ public final class CinematicText {
 
     public static List<String> paths(String text, Locale locale, int top, int width, int height,
             int preferred, int minimum, int maxLines) {
+        return paths(text,locale,top,width,height,preferred,minimum,maxLines,false);
+    }
+
+    public static List<String> paths(String text, Locale locale, int top, int width, int height,
+            int preferred, int minimum, int maxLines,boolean italic) {
         if (text.isBlank()) return List.of();
         for (int size = preferred; ; size = Math.max(minimum,size - 3)) {
-            var lines = fit(text,locale,size,width,maxLines);
+            var lines = fit(text,locale,size,width,maxLines,italic);
             double blockHeight = lines.stream().mapToDouble(line -> line.getAscent() + line.getDescent()).sum()
                     + size * .10 * Math.max(0,lines.size()-1);
             if (!lines.isEmpty() && blockHeight <= height) {
@@ -66,14 +71,16 @@ public final class CinematicText {
         }
     }
 
-    private static List<TextLayout> fit(String text, Locale locale, int size, int width, int maxLines) {
+    private static List<TextLayout> fit(String text, Locale locale, int size, int width, int maxLines,boolean italic) {
         var attributed = new AttributedString(text);
         var boundaries = BreakIterator.getCharacterInstance(locale);
         boundaries.setText(text);
         int start = boundaries.first();
         for (int end = boundaries.next(); end != BreakIterator.DONE; start = end, end = boundaries.next()) {
             var face = font(text.substring(start,end));
-            attributed.addAttribute(TextAttribute.FONT, (face == null ? LATIN : face).deriveFont((float)size),start,end);
+            Font selected=face == null ? LATIN : face;
+            attributed.addAttribute(TextAttribute.FONT, italic && selected==LATIN?selected.deriveFont(Font.ITALIC,(float)size)
+                    :selected.deriveFont((float)size),start,end);
         }
         var breaker = new LineBreakMeasurer(attributed.getIterator(),BreakIterator.getLineInstance(locale),CONTEXT);
         var lines = new ArrayList<TextLayout>();

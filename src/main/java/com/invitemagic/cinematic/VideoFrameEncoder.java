@@ -6,6 +6,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntConsumer;
+import com.invitemagic.personalization.CouplePhotos;
+import com.invitemagic.personalization.Personalization.Art;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import static com.invitemagic.cinematic.VideoDtos.*;
@@ -20,15 +23,26 @@ final class VideoFrameEncoder implements VideoEncoder {
     private final VideoDisk disk;
     private final MediaProcessRunner processes;
     private final VideoVerifier verifier;
+    private final CouplePhotos photos;
 
     VideoFrameEncoder(VideoPlans plans,VideoProperties limits,VideoMusic music,SceneRenderer scenes,
             VideoTools tools,VideoDisk disk,MediaProcessRunner processes,VideoVerifier verifier) {
+        this(plans,limits,music,scenes,tools,disk,processes,verifier,null);
+    }
+
+    @Autowired
+    VideoFrameEncoder(VideoPlans plans,VideoProperties limits,VideoMusic music,SceneRenderer scenes,
+            VideoTools tools,VideoDisk disk,MediaProcessRunner processes,VideoVerifier verifier,CouplePhotos photos) {
         this.plans=plans;this.limits=limits;this.music=music;this.scenes=scenes;this.tools=tools;this.disk=disk;
         this.processes=processes;this.verifier=verifier;
+        this.photos=photos;
     }
 
     @Override public Metadata encode(VideoSnapshot snapshot,Path attempt,Control control) throws IOException {
         var template=plans.pinned(snapshot);
+        Art art=null;
+        if(snapshot.personalization()!=null) try { art=photos.art(snapshot.personalization()); }
+        catch(ResponseStatusException e) { throw VideoFailure.permanent(Failure.SNAPSHOT_INVALID); }
         var timeline=VideoTimeline.of(snapshot,limits.maxSeconds());
         boolean audio=snapshot.musicCode()!=null;
         if(audio) music.write(snapshot,attempt.resolve("music.wav"));
@@ -37,7 +51,7 @@ final class VideoFrameEncoder implements VideoEncoder {
             var scene=snapshot.scenes().get(index);
             control.check();
             try {
-                byte[] frame=scenes.renderVideo(template,scene,snapshot.locale());
+                byte[] frame=scenes.renderVideo(template,scene,snapshot.locale(),art);
                 Files.write(attempt.resolve(FfmpegCommands.frameFile(index)),frame,StandardOpenOption.CREATE_NEW);
             } catch(ResponseStatusException ex) {
                 if(ex.getStatusCode().value()==400) throw VideoFailure.overflow(scene.key());

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+  <defs>
+    <radialGradient id="velvet">
+      <stop offset="0" stop-color="#681D34"/>
+      <stop offset=".75" stop-color="#451324"/>
+      <stop offset="1" stop-color="#300D1A"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2D99B"/>
+      <stop offset=".52" stop-color="#A87735"/>
+      <stop offset="1" stop-color="#E9C880"/>
+    </linearGradient>
+    <pattern id="brocade" width="90" height="90" patternUnits="userSpaceOnUse">
+      <path d="M45 3Q64 26 87 45Q64 63 45 87Q26 63 3 45Q26 26 45 3ZM45 24Q54 37 66 45Q54 53 45 66Q37 53 24 45Q37 37 45 24Z" fill="none" stroke="#E1A368" stroke-width="1"/>
+      <circle cx="45" cy="45" r="3" fill="#E1A368"/>
+    </pattern>
+    <g id="hanging-lamp" stroke="#D7AC63" stroke-width="2" fill="none">
+      <path d="M0 0V104M-29 128Q0 102 29 128Q16 147 0 150Q-16 147-29 128ZM-24 128H24M-16 139H16M0 151v13"/>
+      <path d="M0 122c-8-6-6-15 1-22 6 9 8 17-1 22Z" fill="#EDC776" stroke="none"/>
+      <circle cy="168" r="3" fill="#EDC776"/>
+    </g>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#velvet)"/>
+  <rect x="54" y="54" width="972" height="1242" fill="url(#brocade)" opacity=".21"/>
+  <g fill="none" stroke="url(#brass)">
+    <rect x="34" y="34" width="1012" height="1282" rx="6" stroke-width="2"/>
+    <rect x="46" y="46" width="988" height="1258" rx="3" stroke-width="1"/>
+    <path d="M139 1203V414Q139 369 184 349Q187 295 248 289Q252 225 321 219Q370 176 420 180Q449 130 500 121Q522 98 540 76Q558 98 580 121Q631 130 660 180Q710 176 759 219Q828 225 832 289Q893 295 896 349Q941 369 941 414V1203Z" fill="#441323" stroke-width="4"/>
+    <path d="M154 1189V420Q155 379 199 360Q200 309 262 304Q268 241 329 234Q377 191 431 195Q458 145 507 136Q524 120 540 98Q556 120 573 136Q622 145 649 195Q703 191 751 234Q812 241 818 304Q880 309 881 360Q925 379 926 420V1189Z" stroke-width="1.35"/>
+  </g>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#hanging-lamp" x="102" y="47"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#hanging-lamp" x="978" y="47"/>
+  <g fill="none" stroke="#D8AD67" stroke-width="1.6">
+    <path d="M481 191c36 12 49-7 59-33 10 26 23 45 59 33-27 31-43 25-59 11-16 14-32 20-59-11Z"/>
+    <path d="M329 371h142m138 0h142m-234 0 23-9 23 9-23 9Z"/>
+    <path d="M329 805h158m106 0h158m-225 0 14-7 14 7-14 7Z"/>
+    <path d="M462 1247c22 0 40-7 52-17 5 24 12 30 26 40 14-10 21-16 26-40 12 10 30 17 52 17"/>
+  </g>
+  <text x="540" y="255" data-top="228" data-width="600" data-height="56" font-size="29" data-min="22" data-lines="1" fill="#E7C68A">{{CARD_FAMILY}}</text>
+  <text x="540" y="327" data-top="283" data-width="655" data-height="78" font-size="66" data-min="34" data-lines="2" fill="#FAE5B8">{{CARD_TITLE}}</text>
+  <text x="540" y="468" data-top="394" data-width="704" data-height="147" font-size="84" data-min="24" data-lines="3" fill="#FFF0D0">{{BRIDE_NAME}}</text>
+  <text x="540" y="577" data-top="550" data-width="360" data-height="52" font-size="38" data-min="25" data-lines="1" fill="#E7C68A">{{CARD_AND}}</text>
+  <text x="540" y="682" data-top="610" data-width="704" data-height="147" font-size="84" data-min="24" data-lines="3" fill="#FFF0D0">{{GROOM_NAME}}</text>
+  <text x="540" y="851" data-top="827" data-width="627" data-height="55" font-size="30" data-min="22" data-lines="2" fill="#E7C68A">{{CARD_INVITE}}</text>
+  <text x="540" y="927" data-top="891" data-width="665" data-height="70" font-size="42" data-min="26" data-lines="2" fill="#FAE5B8">{{WEDDING_DATE}}</text>
+  <text x="540" y="1020" data-top="974" data-width="677" data-height="132" font-size="34" data-min="21" data-lines="4" fill="#FFF0D0">{{VENUE}}</text>
+  <text x="540" y="1142" data-top="1117" data-width="628" data-height="53" font-size="28" data-min="22" data-lines="2" fill="#E7C68A">{{CARD_FOOTER}}</text>
+</svg>

@@ -1,6 +1,9 @@
 package com.invitemagic.rendering;
 
 import com.invitemagic.event.WeddingEvent;
+import com.invitemagic.personalization.Artwork;
+import com.invitemagic.personalization.Personalization.Art;
+import com.invitemagic.personalization.Personalization.Design;
 
 import org.apache.batik.transcoder.TranscoderInput;
 import org.apache.batik.transcoder.TranscoderOutput;
@@ -41,7 +44,12 @@ public class InvitationRenderer {
     public record GeneratedFiles(Path png, Path pdf) {}
 
     public void preflightLayout(WeddingEvent event,String code,CardLanguage language) {
-        if(com.invitemagic.cinematic.PremiumFamilies.forCard(code)!=null) createSvg(event,code,language);
+        if(com.invitemagic.cinematic.PremiumFamilies.forCard(code)!=null) createSvg(event,code,language,null);
+    }
+
+    public void preflightLayout(WeddingEvent event,String code,CardLanguage language,Design design) {
+        if(design==null) preflightLayout(event,code,language);
+        else createSvg(event,code,language,design);
     }
 
     public GeneratedFiles render(
@@ -49,21 +57,27 @@ public class InvitationRenderer {
             Long invitationId,
             String templateCode,
             Path outputDirectory) throws Exception {
-        return renderCard(event, invitationId, templateCode, outputDirectory, CardLanguage.EN);
+        return renderCard(event, invitationId, templateCode, outputDirectory, CardLanguage.EN,null);
     }
 
     public GeneratedFiles render(WeddingEvent event, Long invitationId, String templateCode, Path outputDirectory,
             CardLanguage language) throws Exception {
         return language == CardLanguage.EN ? render(event, invitationId, templateCode, outputDirectory)
-                : renderCard(event, invitationId, templateCode, outputDirectory, language);
+                : renderCard(event, invitationId, templateCode, outputDirectory, language,null);
+    }
+
+    public GeneratedFiles render(WeddingEvent event, Long invitationId, String templateCode, Path outputDirectory,
+            CardLanguage language,Art art) throws Exception {
+        return art==null?render(event,invitationId,templateCode,outputDirectory,language)
+                :renderCard(event,invitationId,templateCode,outputDirectory,language,art);
     }
 
     private GeneratedFiles renderCard(WeddingEvent event, Long invitationId, String templateCode,
-            Path outputDirectory, CardLanguage language) throws Exception {
+            Path outputDirectory, CardLanguage language,Art art) throws Exception {
 
         Files.createDirectories(outputDirectory);
 
-        String svg = createSvg(event, templateCode, language);
+        String svg = createSvg(event, templateCode, language,art==null?null:art.design());
 
         Path pngPath = outputDirectory.resolve(
                 "invitation-" + invitationId + ".png"
@@ -73,13 +87,13 @@ public class InvitationRenderer {
                 "invitation-" + invitationId + ".pdf"
         );
 
-        renderPng(svg, pngPath);
+        renderPng(svg, pngPath,art);
         renderPdf(pngPath, pdfPath);
 
         return new GeneratedFiles(pngPath, pdfPath);
     }
 
-    private String createSvg(WeddingEvent event, String templateCode, CardLanguage language) {
+    private String createSvg(WeddingEvent event, String templateCode, CardLanguage language,Design design) {
 
         String bride = event.getBrideName();
         String groom = event.getGroomName();
@@ -104,14 +118,24 @@ public class InvitationRenderer {
                 groom,
                 date,
                 venue,
-                language
+                language,design
         );
     }
 
-    private void renderPng(String svg, Path pngPath)
+    private void renderPng(String svg, Path pngPath,Art art)
             throws Exception {
 
-        PNGTranscoder transcoder = new PNGTranscoder();
+        PNGTranscoder transcoder = new PNGTranscoder() {
+            @Override public void writeImage(BufferedImage image,TranscoderOutput output)
+                    throws org.apache.batik.transcoder.TranscoderException {
+                Artwork.cardPhoto(image,art);
+                super.writeImage(image,output);
+            }
+        };
+        if(art!=null) {
+            transcoder.addTranscodingHint(PNGTranscoder.KEY_EXECUTE_ONLOAD,Boolean.FALSE);
+            transcoder.addTranscodingHint(PNGTranscoder.KEY_ALLOW_EXTERNAL_RESOURCES,Boolean.FALSE);
+        }
 
         try (
                 InputStream input = new ByteArrayInputStream(

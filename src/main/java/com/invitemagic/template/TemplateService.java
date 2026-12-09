@@ -4,7 +4,9 @@ import com.invitemagic.template.dto.TemplateResponse;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import com.invitemagic.rendering.SvgTemplateRenderer;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -12,19 +14,19 @@ import org.springframework.web.server.ResponseStatusException;
 public class TemplateService {
 
     private final TemplateCatalogReader reader;
-    private final SvgTemplateRenderer renderer;
+    private final TemplateCatalogResources resources;
 
     public TemplateService(
-            TemplateCatalogReader reader, SvgTemplateRenderer renderer) {
+            TemplateCatalogReader reader, TemplateCatalogResources resources) {
         this.reader = reader;
-        this.renderer = renderer;
+        this.resources = resources;
     }
 
     public List<TemplateResponse> getActiveTemplates() {
 
         return reader.activeTemplates()
                 .stream()
-                .filter(template -> renderer.isTemplateAvailable(template.getTemplateCode()))
+                .filter(template -> resources.problems(template.getTemplateCode()).isEmpty())
                 .map(template -> new TemplateResponse(
                         template.getId(),
                         template.getTemplateCode(),
@@ -40,16 +42,25 @@ public class TemplateService {
 
     public InvitationTemplate requireAvailableActiveTemplate(String code) {
         InvitationTemplate template = reader.activeTemplate(code);
-        if (!renderer.isTemplateAvailable(template.getTemplateCode())) {
+        if (!resources.problems(template.getTemplateCode()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Template design is unavailable");
         }
         return template;
     }
 
-    public List<String> unavailableActiveTemplateCodes() {
-        return reader.activeTemplates().stream()
-                .map(InvitationTemplate::getTemplateCode)
-                .filter(code -> !renderer.isTemplateAvailable(code))
-                .toList();
+    public Map<String, List<String>> unavailableActiveTemplates() {
+        var unavailable = new TreeMap<String, List<String>>();
+        for (var template : reader.activeTemplates()) {
+            String code = template.getTemplateCode();
+            var problems = resources.problems(code);
+            if (!problems.isEmpty()) unavailable.put(code, problems);
+        }
+        return unavailable;
+    }
+
+    public List<String> missingTemplateCodes() {
+        var missing = new TreeSet<>(TemplateCatalogResources.expectedCodes());
+        missing.removeAll(reader.templateCodes());
+        return List.copyOf(missing);
     }
 }

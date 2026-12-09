@@ -27,12 +27,15 @@ public class GenerationTransactions {
     private final GenerationProperties policy;
     private final Clock clock;
     private final AssetCatalog assets;
+    private final com.invitemagic.personalization.InvitationPersonalizations personalizations;
     @PersistenceContext private EntityManager em;
     public GenerationTransactions(GenerationOperationRepository operations,InvitationRepository invitations,
             WeddingEventRepository events,CustomerRepository customers,InvitationTemplateRepository templates,
-            GenerationProperties policy,@Qualifier("generationClock") Clock clock,AssetCatalog assets) {
+            GenerationProperties policy,@Qualifier("generationClock") Clock clock,AssetCatalog assets,
+            com.invitemagic.personalization.InvitationPersonalizations personalizations) {
         this.operations=operations; this.invitations=invitations; this.events=events; this.customers=customers;
         this.templates=templates; this.policy=policy; this.clock=clock;this.assets=assets;
+        this.personalizations=personalizations;
     }
     private Snapshot snapshot(GenerationOperation op) {
         return new Snapshot(op.getId(),op.getInvitation().getId(),op.getState(),op.getToken(),op.getAttempts(),op.getLeaseUntil(),op.getRetryAfter(),op.getInvitation().cardLanguage());
@@ -71,6 +74,7 @@ public class GenerationTransactions {
         var event=events.save(new WeddingEvent(customers.getReferenceById(customer),request.bride(),request.groom(),request.date(),request.venue(),request.city()));
         var invitation=new Invitation(event,template,request.language()); invitation.setStatus("PROCESSING");
         invitations.saveAndFlush(invitation);
+        personalizations.attach(invitation.getId(),request.design());
         var op=operations.saveAndFlush(new GenerationOperation(customer,key,fingerprint,invitation,now,policy.leaseSeconds()));
         return new Claim(snapshot(op),true,null);
     }

@@ -1,6 +1,7 @@
 package com.invitemagic.studio;
 
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.personalization.CouplePhotos;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
@@ -19,11 +20,13 @@ class StudioDraftStore {
     private final JdbcClient db;
     private final CurrentCustomer customer;
     private final JsonMapper json;
+    private final CouplePhotos photos;
 
-    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json) {
+    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos) {
         this.db=db;
         this.customer=customer;
         this.json=json;
+        this.photos=photos;
     }
 
     @Transactional
@@ -67,6 +70,8 @@ class StudioDraftStore {
     @Transactional
     View save(UUID id, Save save) {
         var original=editable(read(id,true),save.revision());
+        var personalization=save.payload().personalization();
+        if(personalization!=null && personalization.photo()!=null) photos.pin(id,personalization.photo());
         boolean unchanged=original.view().payload().equals(save.payload()) && original.view().step().equals(save.step());
         db.sql("""
             UPDATE invitation_studio_drafts SET payload=?,step=?,revision=revision+?,
@@ -82,6 +87,7 @@ class StudioDraftStore {
         editable(read(id,true),revision);
         db.sql("UPDATE invitation_studio_drafts SET status='DISCARDED',updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND customer_id=?")
                 .params(id.toString(),customer.customerId()).update();
+        photos.releaseUnused(id,null);
     }
 
     @Transactional
@@ -119,10 +125,12 @@ class StudioDraftStore {
     }
 
     void finish(UUID id, String job) {
+        var settings=read(id,false).view().payload().personalization();
         db.sql("""
             UPDATE invitation_studio_drafts SET status='SUBMITTED',video_job_id=?,updated_at=CURRENT_TIMESTAMP(6)
             WHERE id=? AND customer_id=?
             """).param(job).param(id.toString()).param(customer.customerId()).update();
+        photos.releaseUnused(id,settings==null?null:settings.photo());
     }
 
     static Row editable(Row row, long revision) {

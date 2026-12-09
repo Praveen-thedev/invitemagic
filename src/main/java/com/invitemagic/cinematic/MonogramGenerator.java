@@ -3,10 +3,10 @@ package com.invitemagic.cinematic;
 import java.text.BreakIterator;
 import java.util.Locale;
 
-final class MonogramGenerator {
+public final class MonogramGenerator {
     private MonogramGenerator() {}
 
-    static String generate(String bride, String groom, Locale locale) {
+    public static String generate(String bride, String groom, Locale locale) {
         String first = initial(bride, locale);
         String second = initial(groom, locale);
         return first.isEmpty() ? second : second.isEmpty() ? first : first + " · " + second;

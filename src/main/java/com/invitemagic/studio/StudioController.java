@@ -1,6 +1,10 @@
 package com.invitemagic.studio;
 
 import com.invitemagic.cinematic.StudioCinema;
+import com.invitemagic.cinematic.PremiumFamilies;
+import com.invitemagic.personalization.CouplePhotoCodec;
+import com.invitemagic.personalization.CouplePhotos;
+import com.invitemagic.personalization.Personalization;
 import com.invitemagic.validation.PlainText;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Validator;
@@ -29,6 +33,9 @@ class StudioController {
     private final StudioFinalization finalization;
     private final StudioCinema cinema;
     private final Validator validator;
+    private final CouplePhotos photos;
+    private final CouplePhotoCodec photoCodec;
+    private final PremiumFamilies families;
     private final JsonMapper strict=JsonMapper.builder(JsonFactory.builder()
             .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(8).maxStringLength(6500).build()).build())
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -37,8 +44,10 @@ class StudioController {
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY).build();
 
     StudioController(StudioDraftStore drafts,StudioPreview preview,StudioFinalization finalization,StudioCinema cinema,
-            Validator validator) {
+            Validator validator,CouplePhotos photos,CouplePhotoCodec photoCodec,PremiumFamilies families) {
         this.drafts=drafts; this.preview=preview; this.finalization=finalization; this.cinema=cinema; this.validator=validator;
+        this.photos=photos;this.photoCodec=photoCodec;
+        this.families=families;
     }
 
     @PostMapping
@@ -49,7 +58,35 @@ class StudioController {
     Page list(@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) { return drafts.list(page,size); }
 
     @GetMapping("/capabilities")
-    Map<String,Object> capabilities() { return Map.of("formats",java.util.List.of("CARD","BOTH"),"rendererAvailable",cinema.available()); }
+    Map<String,Object> capabilities() { return Map.of("formats",java.util.List.of("CARD","BOTH"),"rendererAvailable",cinema.available(),
+            "personalization",families.availableCapabilities()); }
+
+    @GetMapping("/{id}/photos")
+    java.util.List<CouplePhotos.View> photos(@PathVariable UUID id) { return photos.list(id); }
+
+    @PostMapping(path="/{id}/photos",consumes=MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    CouplePhotos.View upload(@PathVariable UUID id,@RequestHeader("Idempotency-Key") UUID key,
+            @RequestHeader(value="X-Photo-Consent",required=false) String consent,HttpServletRequest request) throws IOException {
+        var row=drafts.read(id,false).view();
+        if(row.status()!=State.DRAFT) throw StudioDraftStore.stale();
+        if(!"true".equals(consent)) throw problem(HttpStatus.BAD_REQUEST,"Confirm permission to use this photograph");
+        var payload=row.payload();
+        if(families.availableCapabilities().stream().noneMatch(capability->capability.photo() && capability.card().equals(payload.cardTemplate())
+                && (!payload.video() || (capability.video().equals(payload.videoTemplate()) && java.util.Objects.equals(capability.videoVersion(),payload.videoVersion())))))
+            throw Personalization.invalid();
+        return photos.upload(id,key,photoCodec.normalize(request.getInputStream(),request.getContentLengthLong()));
+    }
+
+    @GetMapping("/{id}/photos/{photo}")
+    ResponseEntity<byte[]> photo(@PathVariable UUID id,@PathVariable UUID photo) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(org.springframework.http.CacheControl.noStore())
+                .header("X-Content-Type-Options","nosniff").body(photos.ownedBytes(id,photo));
+    }
+
+    @DeleteMapping("/{id}/photos/{photo}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deletePhoto(@PathVariable UUID id,@PathVariable UUID photo) { photos.remove(id,photo); }
 
     @GetMapping("/{id}")
     View get(@PathVariable UUID id) { return drafts.read(id,false).view(); }

@@ -9,6 +9,8 @@ import com.invitemagic.messaging.InvitationMessageService;
 import com.invitemagic.messaging.MessageText;
 import com.invitemagic.template.TemplatePreviewService;
 import com.invitemagic.validation.PlainText;
+import com.invitemagic.personalization.CouplePhotos;
+import com.invitemagic.personalization.Personalization;
 import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -27,17 +29,18 @@ class StudioPreview {
     record Reviewed(long revision,String fingerprint,String caption,List<String> hashtags,Object storyboard,boolean rendererAvailable) {}
     record Caption(String caption,List<String> hashtags) {}
     record Prepared(GenerationRequest card,List<CeremonyDtos.Item> events,String caption,List<String> suggestions,
-                    String hashtag,StudioCinema.Design cinema,String fingerprint) {}
+                    String hashtag,StudioCinema.Design cinema,String fingerprint,Personalization.Design style) {}
 
     private final StudioDraftStore drafts;
     private final InvitationMessageService messages;
     private final StudioCinema cinema;
     private final TemplatePreviewService cards;
     private final Validator validator;
+    private final CouplePhotos photos;
 
     StudioPreview(StudioDraftStore drafts,InvitationMessageService messages,StudioCinema cinema,
-            TemplatePreviewService cards,Validator validator) {
-        this.drafts=drafts; this.messages=messages; this.cinema=cinema; this.cards=cards; this.validator=validator;
+            TemplatePreviewService cards,Validator validator,CouplePhotos photos) {
+        this.drafts=drafts; this.messages=messages; this.cinema=cinema; this.cards=cards; this.validator=validator; this.photos=photos;
     }
 
     void validateEditable(Payload payload) {
@@ -51,12 +54,13 @@ class StudioPreview {
         InvitationMessageService.validateStudioMessage(payload.captionLanguage(),payload.tone(),payload.caption(),
                 optional(payload.hashtag(),80));
         optional(payload.closing(),150);
+        Personalization.normalize(payload.personalization(),payload.cardTemplate(),payload.videoTemplate(),payload.videoVersion(),payload.video());
     }
 
     Reviewed review(UUID id,long revision) {
         var row=editable(drafts.read(id,false),revision);
         var prepared=prepare(row);
-        cards.privatePreview(prepared.card());
+        cards.privatePreview(prepared.card(),photos.art(prepared.style()));
         Object storyboard=prepared.cinema()==null?null:cinema.preflight(prepared.card(),prepared.events(),
                 prepared.cinema(),prepared.fingerprint());
         drafts.review(id,revision,prepared.fingerprint());
@@ -73,9 +77,10 @@ class StudioPreview {
         if(!fingerprint.equals(row.view().fingerprint())) throw stale();
         var value=prepare(row);
         if(!fingerprint.equals(value.fingerprint())) throw stale();
-        if(scene==null) return cards.privatePreview(value.card());
+        var art=photos.art(value.style());
+        if(scene==null) return cards.privatePreview(value.card(),art);
         if(value.cinema()==null) throw problem(HttpStatus.NOT_FOUND,"Cinematic scene not found");
-        return cinema.still(value.card(),value.events(),value.cinema(),fingerprint,scene);
+        return cinema.still(value.card(),value.events(),value.cinema(),fingerprint,scene,art);
     }
 
     Prepared prepare(Row row) {
@@ -83,7 +88,10 @@ class StudioPreview {
         if(value.format()==Format.VIDEO) throw problem(HttpStatus.BAD_REQUEST,"Standalone video is unavailable");
         var violations=validator.validate(value.card());
         if(!violations.isEmpty()) throw problem(HttpStatus.BAD_REQUEST,"Complete the card template and wedding details");
-        var card=GenerationRequest.of(value.card());
+        var settings=Personalization.normalize(value.personalization(),value.cardTemplate(),value.videoTemplate(),value.videoVersion(),value.video());
+        var style=Personalization.resolve(value.cardTemplate(),settings,
+                settings==null || settings.photo()==null?null:photos.pin(row.view().id(),settings.photo()));
+        var card=GenerationRequest.of(value.card(),style);
         var events=value.events().stream().map(event->CeremonyService.validateStudioEvent(event.write(0))).toList();
         String hashtag=MessageText.hashtag(optional(value.hashtag(),80));
         var generated=messages.previewDraft(card.bride(),card.groom(),card.date(),card.venue(),card.city(),
@@ -95,11 +103,12 @@ class StudioPreview {
             if(value.videoTemplate()==null || value.videoVersion()==null)
                 throw problem(HttpStatus.BAD_REQUEST,"Select a cinematic template");
             design=new StudioCinema.Design(value.videoTemplate(),value.videoVersion(),value.sceneLanguage(),
-                    value.captionLanguage(),value.includeHashtag()?hashtag:null,optional(value.closing(),150),value.music());
+                    value.captionLanguage(),value.includeHashtag()?hashtag:null,optional(value.closing(),150),value.music(),style);
             revision+=":"+cinema.revision(design);
         }
+        if(style!=null) revision+=":"+Personalization.fingerprint(style);
         return new Prepared(card,events,caption==null?generated.caption():caption,generated.hashtagSuggestions(),
-                hashtag,design,digest(row.view().id()+":"+row.view().revision()+":"+revision+":"+row.payload()));
+                hashtag,design,digest(row.view().id()+":"+row.view().revision()+":"+revision+":"+row.payload()),style);
     }
 
     private static String optional(String source,int max) {

@@ -42,6 +42,29 @@ public class LocalAssetStore implements InvitationAssetStore {
         metrics.gauge("invitemagic.storage.usable.bytes",root,p->{try{return Files.getFileStore(p).getUsableSpace();}catch(IOException e){return -1;}});
     }
     public Path root(){return root;}
+    private Path photo(UUID id) throws IOException {
+        Path dir=root.resolve("couple-photos");
+        Files.createDirectories(dir);
+        guardDirectory(dir);
+        Path file=dir.resolve(id+".jpg");
+        rejectLinks(file);
+        return file;
+    }
+    @Override public void putPhoto(UUID id,byte[] jpeg) throws IOException {
+        if(jpeg.length<1 || jpeg.length>2*1024*1024) throw new IOException("Photo exceeds storage bounds");
+        durableWrite(photo(id),jpeg);
+    }
+    @Override public byte[] readPhoto(UUID id) throws IOException {
+        try(var stream=Files.newInputStream(photo(id),LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes=stream.readNBytes(2*1024*1024+1);
+            if(bytes.length<1 || bytes.length>2*1024*1024) throw new IOException("Photo exceeds storage bounds");
+            return bytes;
+        }
+    }
+    @Override public void removePhoto(UUID id) throws IOException {
+        Path path=photo(id);
+        if(Files.deleteIfExists(path)) syncDirectory(path.getParent());
+    }
     private StampedLock stripe(String version){return stripes[(version.hashCode()&Integer.MAX_VALUE)%stripes.length];}
     static void rejectLinks(Path path)throws IOException {
         Path current=path.getRoot();

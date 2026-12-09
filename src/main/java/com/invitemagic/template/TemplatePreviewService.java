@@ -84,12 +84,18 @@ public class TemplatePreviewService {
     }
 
     public byte[] privatePreview(com.invitemagic.invitation.generation.GenerationRequest data) {
+        return privatePreview(data,null);
+    }
+
+    public byte[] privatePreview(com.invitemagic.invitation.generation.GenerationRequest data,
+            com.invitemagic.personalization.Personalization.Art art) {
         if (!requests.tryAcquire()) throw PreviewPngRenderer.busy();
         try {
             String code=templateService.requireAvailableActiveTemplate(data.code()).getTemplateCode();
             String venue=data.city()==null?data.venue():data.venue()+", "+data.city();
-            return pngRenderer.render(svgTemplateRenderer.render(code,data.bride(),data.groom(),
-                    data.language().format(data.date()),venue,data.language()));
+            String svg=svgTemplateRenderer.render(code,data.bride(),data.groom(),data.language().format(data.date()),
+                    venue,data.language(),art==null?null:art.design());
+            return art==null?pngRenderer.render(svg):pngRenderer.render(svg,image->com.invitemagic.personalization.Artwork.cardPhoto(image,art));
         } finally {
             requests.release();
         }

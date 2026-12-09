@@ -1,0 +1,24 @@
+.design-personalization { padding:clamp(1rem,3vw,1.75rem); margin:0 0 1.8rem; background:#f5f0e8; border:1px solid #ded1c2; border-radius:10px; }
+.design-personalization-heading { display:flex; align-items:center; flex-wrap:wrap; gap:.8rem; margin-bottom:.8rem; }
+.design-personalization-heading h3 { margin:0; font-size:clamp(1.55rem,3vw,2rem); }
+.design-personalization h4 { margin:.3rem 0; font:400 1.35rem Georgia,serif; }
+.design-photo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(1rem,4vw,2rem); align-items:start; }
+.design-photo:has(> div:only-child) { grid-template-columns:minmax(0,1fr); }
+.design-photo .field { margin-top:.8rem; }
+.design-photo input[type=file] { max-width:100%; padding:.65rem; }
+.portrait-crop-frame { position:relative; isolation:isolate; width:min(100%,320px); margin:0 auto; overflow:hidden;
+  display:grid; place-items:center; aspect-ratio:1; border:4px solid #fdf9ef; outline:1px solid #b69c8a; border-radius:8px; background:#e8e0d4; touch-action:none; cursor:grab; }
+.portrait-crop-frame:active { cursor:grabbing; }
+.portrait-crop-frame img { position:absolute; display:block; max-width:none; pointer-events:none; user-select:none; }
+.portrait-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); column-gap:.45rem; }
+.portrait-controls input { padding-inline:.45rem; }
+.portrait-previous { display:flex; flex-wrap:wrap; gap:.55rem; margin-top:.7rem; }
+.design-palettes { display:flex; flex-wrap:wrap; gap:.65rem; margin:1rem 0; }
+.design-palettes legend { font-weight:700; font-size:.9rem; padding-bottom:.5rem; }
+.design-palettes label { display:flex; align-items:center; flex-wrap:wrap; gap:.45rem; color:#312e28; background:#fffaf3;
+  border:1px solid #d6c9b5; border-radius:5px; padding:.5rem .65rem; cursor:pointer; }
+.design-palettes label:has(:checked) { outline:2px solid #7e6344; outline-offset:2px; }
+.design-palettes input { margin:0; accent-color:#354a3e; }
+.design-swatches { display:flex; gap:2px; }
+.design-swatches i { display:block; width:15px; height:15px; border:1px solid #655e55; border-radius:50%; }
+@media (max-width:670px) { .design-photo { grid-template-columns:1fr; } }

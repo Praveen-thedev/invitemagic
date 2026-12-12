@@ -1,6 +1,8 @@
 package com.invitemagic.cinematic;
 
 import com.invitemagic.personalization.Personalization;
+import com.invitemagic.billing.ProjectAccess;
+import static com.invitemagic.billing.BillingSettings.Capability.VIDEO;
 import com.invitemagic.auth.CurrentCustomer;
 import com.invitemagic.invitation.InvitationRepository;
 import java.util.UUID;
@@ -22,9 +24,10 @@ class VideoAdmission {
     private final VideoSnapshotCodec codec;
     private final VideoProperties limits;
     private final VideoTools tools;
+    private final ProjectAccess access;
 
     VideoAdmission(CurrentCustomer current,InvitationRepository invitations,VideoJobStore jobs,
-            VideoPlans plans,VideoSnapshotCodec codec,VideoProperties limits,VideoTools tools) {
+            VideoPlans plans,VideoSnapshotCodec codec,VideoProperties limits,VideoTools tools,ProjectAccess access) {
         this.current=current;
         this.invitations=invitations;
         this.jobs=jobs;
@@ -32,6 +35,7 @@ class VideoAdmission {
         this.codec=codec;
         this.limits=limits;
         this.tools=tools;
+        this.access=access;
     }
 
     @Transactional(isolation=Isolation.REPEATABLE_READ)
@@ -52,6 +56,7 @@ class VideoAdmission {
         // The locking read precedes the first consistent read used by the admission counts.
         jobs.lockAdmission();
         long customer=owner(invitation);
+        access.requireInvitation(invitation,VIDEO);
         var request=codec.normalize(input.get());
         String hash=codec.requestHash(request);
         if(design!=null) hash=VideoSnapshotCodec.digest((hash+":"+Personalization.fingerprint(design))
@@ -106,6 +111,7 @@ class VideoAdmission {
     @Transactional(readOnly=true)
     VideoJobStore.StoredVideo content(long invitation,String id) {
         var view=found(invitation,owner(invitation),id);
+        access.requireInvitation(invitation,VIDEO);
         if(view.job().status()!=Status.COMPLETED || view.stored()==null) throw notFound();
         return view.stored();
     }

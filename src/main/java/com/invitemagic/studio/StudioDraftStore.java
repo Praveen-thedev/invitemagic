@@ -21,12 +21,14 @@ class StudioDraftStore {
     private final CurrentCustomer customer;
     private final JsonMapper json;
     private final CouplePhotos photos;
+    private final com.invitemagic.billing.ProjectAccess access;
 
-    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos) {
+    StudioDraftStore(JdbcClient db, CurrentCustomer customer, JsonMapper json,CouplePhotos photos,com.invitemagic.billing.ProjectAccess access) {
         this.db=db;
         this.customer=customer;
         this.json=json;
         this.photos=photos;
+        this.access=access;
     }
 
     @Transactional
@@ -38,8 +40,8 @@ class StudioDraftStore {
             """).param(owner).query(Integer.class).single();
         if(active>=10) throw problem(HttpStatus.CONFLICT,"Finish or discard a draft before starting another");
         UUID id=UUID.randomUUID();
-        db.sql("INSERT INTO invitation_studio_drafts(id,customer_id,payload) VALUES (?,?,?)")
-                .params(id.toString(),owner,json.writeValueAsString(Payload.empty())).update();
+        db.sql("INSERT INTO invitation_studio_drafts(id,customer_id,payload,billing_required) VALUES (?,?,?,?)")
+                .params(id.toString(),owner,json.writeValueAsString(Payload.empty()),access.newProjectsRequirePayment()).update();
         return read(id,false).view();
     }
 
@@ -70,6 +72,10 @@ class StudioDraftStore {
     @Transactional
     View save(UUID id, Save save) {
         var original=editable(read(id,true),save.revision());
+        if(!original.view().payload().equals(save.payload()) &&
+                db.sql("SELECT COUNT(*) FROM billing_orders WHERE draft_id=? AND state<>'PAID'")
+                        .param(id.toString()).query(Integer.class).single()>0)
+            throw problem(HttpStatus.CONFLICT,"Finish or resolve the payment before editing this draft");
         var personalization=save.payload().personalization();
         if(personalization!=null && personalization.photo()!=null) photos.pin(id,personalization.photo());
         boolean unchanged=original.view().payload().equals(save.payload()) && original.view().step().equals(save.step());
@@ -85,6 +91,8 @@ class StudioDraftStore {
     @Transactional
     void discard(UUID id, long revision) {
         editable(read(id,true),revision);
+        if(db.sql("SELECT COUNT(*) FROM billing_orders WHERE draft_id=?").param(id.toString()).query(Integer.class).single()>0)
+            throw problem(HttpStatus.CONFLICT,"A draft with a payment order cannot be discarded");
         db.sql("UPDATE invitation_studio_drafts SET status='DISCARDED',updated_at=CURRENT_TIMESTAMP(6) WHERE id=? AND customer_id=?")
                 .params(id.toString(),customer.customerId()).update();
         photos.releaseUnused(id,null);

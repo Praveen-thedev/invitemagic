@@ -1,6 +1,9 @@
 package com.invitemagic.microsite;
 
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectAccess;
+import static com.invitemagic.billing.BillingSettings.Capability.WEBSITE;
+import static com.invitemagic.billing.BillingSettings.Capability.RSVP;
 import com.invitemagic.cinematic.PublishedVideos;
 import com.invitemagic.event.WeddingEvent;
 import com.invitemagic.event.WeddingEventRepository;
@@ -45,14 +48,16 @@ class MicrositeService {
     private final InvitationShareService shares;
     private final InvitationGuestRepository guests;
     private final RsvpSettingsRepository rsvp;
+    private final ProjectAccess access;
 
     MicrositeService(MicrositeStore store, MicrositeOrigin origin, CurrentCustomer current,
             InvitationRepository invitations, WeddingEventRepository weddings, CeremonyService ceremonies,
             AssetVersionRepository cards, StoredInvitationFiles cardFiles, PublishedVideos videos, InvitationShareService shares,
-            InvitationGuestRepository guests, RsvpSettingsRepository rsvp) {
+            InvitationGuestRepository guests, RsvpSettingsRepository rsvp,ProjectAccess access) {
         this.store = store; this.origin = origin; this.current = current; this.invitations = invitations;
         this.weddings = weddings; this.ceremonies = ceremonies; this.cards = cards; this.cardFiles = cardFiles; this.videos = videos;
         this.shares = shares; this.guests = guests; this.rsvp = rsvp;
+        this.access=access;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -94,9 +99,11 @@ class MicrositeService {
     PublishResult publish(long id, Publish input, String key) {
         validate(input, key);
         Invitation invitation = owned(id, true);
+        access.requireInvitation(id,WEBSITE);
         // Ceremony updates and copy-on-write take the invitation before the wedding lock.
         WeddingEvent event = weddings.lockForUpdate(invitation.getEvent().getId()).orElseThrow(MicrositeModels::missing);
         Site site = site(id);
+        if(site.draft().rsvp()) access.requireInvitation(id,RSVP);
         String requestDigest = hash(store.encode(input));
         var retry = store.retry(id, key);
         if (retry.isPresent()) {
@@ -121,6 +128,7 @@ class MicrositeService {
     void verifyBeforePublish(long id, Publish input, String key) {
         validate(input, key);
         Invitation invitation = owned(id, false);
+        access.requireInvitation(id,WEBSITE);
         if (store.retry(id, key).isPresent()) return;
         Site site = site(id);
         if (input.version() != site.version()) throw stale();
@@ -160,7 +168,9 @@ class MicrositeService {
         return new Published(row.content(), row.id());
     }
 
-    boolean isPublic(String slug) { return validSlug(slug) && store.isActive(slug); }
+    boolean isPublic(String slug) {
+        return validSlug(slug) && store.active(slug).filter(row->access.allowsInvitation(row.invitationId(),WEBSITE)).isPresent();
+    }
 
     record Media(long invitation, long customer, AssetReference card, String videoJob, String digest) {}
 
@@ -184,7 +194,7 @@ class MicrositeService {
     @Transactional(readOnly = true)
     GuestEligibility eligibility(String slug, String token) {
         Publication row = active(slug);
-        if (!row.content().rsvp() || !rsvpOpen(row.invitationId()) || token == null) throw missing();
+        if (!row.content().rsvp() || !access.allowsInvitation(row.invitationId(),RSVP) || !rsvpOpen(row.invitationId()) || token == null) throw missing();
         try {
             var share = shares.guestAccess(token);
             if (!share.getInvitation().getId().equals(row.invitationId())) throw missing();
@@ -251,7 +261,8 @@ class MicrositeService {
     private State state(Invitation invitation, Site site) {
         boolean ready = cardVersion(invitation, false).isPresent();
         if (site == null) return new State(0, null, suggestedSlug(invitation.getEvent()), false, null, null, false, ready);
-        Publication active = site.active() == null ? null : store.active(site.slug()).orElse(null);
+        Publication active = site.active() == null ? null : store.active(site.slug())
+                .filter(row->access.allowsInvitation(row.invitationId(),WEBSITE)).orElse(null);
         return new State(site.version(), site.draft(), site.slug(), site.slugLocked(), active == null ? null : origin.link(site.slug()),
                 active == null ? null : active.publishedAt(), active != null && active.content().rsvp(), ready);
     }
@@ -266,7 +277,7 @@ class MicrositeService {
 
     private Publication active(String slug) {
         if (!validSlug(slug)) throw missing();
-        return store.active(slug).orElseThrow(MicrositeModels::missing);
+        return store.active(slug).filter(row->access.allowsInvitation(row.invitationId(),WEBSITE)).orElseThrow(MicrositeModels::missing);
     }
 
     private PublishResult result(String slug, Publication publication) {

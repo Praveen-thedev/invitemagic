@@ -53,6 +53,11 @@ public class CustomerMessages {
         return detail(english, LocaleContextHolder.getLocale());
     }
 
+    public static String billingPlan(String code,String field) {
+        var messages=HINDI.getLanguage().equals(LocaleContextHolder.getLocale().getLanguage())?HINDI_MESSAGES:ENGLISH;
+        return messages.getString("billing.plan."+code+"."+field);
+    }
+
     public static String detail(String english, Locale locale) {
         if (!HINDI.getLanguage().equals(locale.getLanguage()) || english == null) return english;
         String key = KEYS.get(english);

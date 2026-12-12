@@ -17,17 +17,22 @@ class StudioFinalization {
     private final InvitationGenerationService generation;
     private final StudioPublication publication;
     private final com.invitemagic.personalization.CouplePhotos photos;
+    private final com.invitemagic.billing.ProjectAccess access;
 
     StudioFinalization(StudioDraftStore drafts,StudioPreview preview,StudioCinema cinema,
-            InvitationGenerationService generation,StudioPublication publication,com.invitemagic.personalization.CouplePhotos photos) {
+            InvitationGenerationService generation,StudioPublication publication,com.invitemagic.personalization.CouplePhotos photos,
+            com.invitemagic.billing.ProjectAccess access) {
         this.drafts=drafts; this.preview=preview; this.cinema=cinema; this.generation=generation; this.publication=publication;
         this.photos=photos;
+        this.access=access;
     }
 
     View submit(UUID id,Submit request,UUID key) {
         var row=drafts.read(id,false);
         if(row.view().status()==State.DRAFT) {
-            confirmed(row,request.fingerprint());
+            var prepared=confirmed(row,request.fingerprint());
+            var payload=row.view().payload();
+            access.requireDraft(id,com.invitemagic.billing.ProjectAccess.requirements(payload.cardTemplate(),payload.video(),prepared.style()!=null));
             if(row.view().payload().video() && !cinema.available())
                 throw problem(HttpStatus.SERVICE_UNAVAILABLE,"Cinematic video renderer is unavailable");
         }
@@ -43,7 +48,7 @@ class StudioFinalization {
         var confirmed=confirmed(row,draft.fingerprint());
         if(draft.invitationId()==null) {
             String generationKey=UUID.nameUUIDFromBytes(("studio:card:v1:"+id).getBytes(StandardCharsets.UTF_8)).toString();
-            var card=generation.create(draft.payload().card(),generationKey,photos.art(confirmed.style()));
+            var card=generation.createStudio(draft.payload().card(),generationKey,photos.art(confirmed.style()),id);
             if(!"GENERATED".equals(card.status())) return drafts.read(id,false).view();
             publication.attach(id,card.invitationId(),confirmed);
         }

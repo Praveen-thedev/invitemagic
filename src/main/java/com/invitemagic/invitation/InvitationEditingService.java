@@ -55,6 +55,7 @@ public class InvitationEditingService {
     private final CeremonyService ceremonies;
     private final InvitationPersonalizations personalizations;
     private final CouplePhotos photos;
+    private final com.invitemagic.billing.ProjectAccess access;
 
     public InvitationEditingService(InvitationRepository invitations, WeddingEventRepository events,
             CustomerRepository customers, TemplateService templates,
@@ -63,7 +64,7 @@ public class InvitationEditingService {
             CurrentCustomer currentCustomer,
             @Value("${app.assets.root:${app.storage.location}}") String storageLocation,
             AssetPublication assetPublication,AssetCatalog assetCatalog,GenerationFiles generationFiles,CeremonyService ceremonies,
-            InvitationPersonalizations personalizations,CouplePhotos photos) {
+            InvitationPersonalizations personalizations,CouplePhotos photos,com.invitemagic.billing.ProjectAccess access) {
         this.invitations = invitations;
         this.events = events;
         this.customers = customers;
@@ -76,6 +77,7 @@ public class InvitationEditingService {
         this.assetPublication=assetPublication;this.assetCatalog=assetCatalog;this.generationFiles=generationFiles;
         this.ceremonies=ceremonies;
         this.personalizations=personalizations;this.photos=photos;
+        this.access=access;
     }
 
     // Expensive rendering must not inherit a caller's open database transaction.
@@ -96,6 +98,7 @@ public class InvitationEditingService {
             Snapshot snapshot = Snapshot.of(invitation);
             String code = request.getTemplateCode() == null
                     ? invitation.getTemplate().getTemplateCode() : request.getTemplateCode();
+            access.requireTemplateChange(id,code);
             InvitationTemplate template = activeTemplate(code);
             Design design=personalizations.forInvitation(id);
             if(design!=null && !design.card().equals(code))

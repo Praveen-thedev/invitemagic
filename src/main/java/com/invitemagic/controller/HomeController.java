@@ -13,6 +13,7 @@ public class HomeController {
     @GetMapping({"/templates", "/templates/{code}", "/register", "/login", "/dashboard", "/account",
             "/invitations", "/invitations/new", "/invitations/{id}", "/invitations/{id}/edit",
             "/invitations/{id}/guests", "/invitations/{id}/rsvps", "/invitations/{id}/cinematic", "/invitations/{id}/website",
-            "/invitations/new/studio", "/invitations/studio/{draft}/{step}", "/i/{token}", "/g/{token}"})
+            "/invitations/new/studio", "/invitations/studio/{draft}/{step}", "/i/{token}", "/g/{token}",
+            "/checkout/{draft}", "/orders"})
     public String frontend() { return "forward:/index.html"; }
 }

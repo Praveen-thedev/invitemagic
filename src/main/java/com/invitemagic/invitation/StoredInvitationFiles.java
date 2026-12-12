@@ -13,7 +13,9 @@ public class StoredInvitationFiles {
     private final InvitationAssetStore store;
     private final AssetCatalog catalog;
     private final LegacyAssetResolver legacy;
-    public StoredInvitationFiles(InvitationAssetStore store,AssetCatalog catalog,LegacyAssetResolver legacy){this.store=store;this.catalog=catalog;this.legacy=legacy;}
+    private final com.invitemagic.billing.ProjectAccess access;
+    public StoredInvitationFiles(InvitationAssetStore store,AssetCatalog catalog,LegacyAssetResolver legacy,
+            com.invitemagic.billing.ProjectAccess access){this.store=store;this.catalog=catalog;this.legacy=legacy;this.access=access;}
     public Path resolve(Invitation invitation,boolean pdf){return resolve(AssetReference.of(invitation),pdf);}
     public Path resolve(AssetReference reference,boolean pdf){
         try{
@@ -36,6 +38,9 @@ public class StoredInvitationFiles {
             return new AssetDownload(new ByteArrayResource(bytes),bytes.length);
         }catch(IOException|IllegalStateException e){throw unavailable();}
     }
-    private static void ready(AssetReference reference)throws IOException{if(!"GENERATED".equals(reference.status()))throw new IOException("Asset is not ready");}
+    private void ready(AssetReference reference)throws IOException{
+        if(!"GENERATED".equals(reference.status()) || !access.allowsInvitation(reference.invitationId(),
+                com.invitemagic.billing.BillingSettings.Capability.CARD)) throw new IOException("Asset is not ready");
+    }
     private static ResponseStatusException unavailable(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"File is not available");}
 }

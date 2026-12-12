@@ -28,14 +28,16 @@ public class GenerationTransactions {
     private final Clock clock;
     private final AssetCatalog assets;
     private final com.invitemagic.personalization.InvitationPersonalizations personalizations;
+    private final com.invitemagic.billing.ProjectAccess access;
     @PersistenceContext private EntityManager em;
     public GenerationTransactions(GenerationOperationRepository operations,InvitationRepository invitations,
             WeddingEventRepository events,CustomerRepository customers,InvitationTemplateRepository templates,
             GenerationProperties policy,@Qualifier("generationClock") Clock clock,AssetCatalog assets,
-            com.invitemagic.personalization.InvitationPersonalizations personalizations) {
+            com.invitemagic.personalization.InvitationPersonalizations personalizations,com.invitemagic.billing.ProjectAccess access) {
         this.operations=operations; this.invitations=invitations; this.events=events; this.customers=customers;
         this.templates=templates; this.policy=policy; this.clock=clock;this.assets=assets;
         this.personalizations=personalizations;
+        this.access=access;
     }
     private Snapshot snapshot(GenerationOperation op) {
         return new Snapshot(op.getId(),op.getInvitation().getId(),op.getState(),op.getToken(),op.getAttempts(),op.getLeaseUntil(),op.getRetryAfter(),op.getInvitation().cardLanguage());
@@ -51,6 +53,11 @@ public class GenerationTransactions {
     }
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public Claim claim(Long customer,String key,String fingerprint,GenerationRequest request,Long expectedTemplate) {
+        return claim(customer,key,fingerprint,request,expectedTemplate,null,false);
+    }
+
+    @Transactional(propagation=Propagation.REQUIRES_NEW)
+    public Claim claim(Long customer,String key,String fingerprint,GenerationRequest request,Long expectedTemplate,java.util.UUID draft,boolean protectedProject) {
         Instant now=now();
         var existing=operations.findByCustomerIdAndKeyHash(customer,key);
         if (existing.isPresent()) {
@@ -74,6 +81,7 @@ public class GenerationTransactions {
         var event=events.save(new WeddingEvent(customers.getReferenceById(customer),request.bride(),request.groom(),request.date(),request.venue(),request.city()));
         var invitation=new Invitation(event,template,request.language()); invitation.setStatus("PROCESSING");
         invitations.saveAndFlush(invitation);
+        access.protectInvitation(invitation.getId(),draft,protectedProject);
         personalizations.attach(invitation.getId(),request.design());
         var op=operations.saveAndFlush(new GenerationOperation(customer,key,fingerprint,invitation,now,policy.leaseSeconds()));
         return new Claim(snapshot(op),true,null);

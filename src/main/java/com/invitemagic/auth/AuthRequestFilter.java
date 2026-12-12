@@ -32,6 +32,20 @@ final class AuthRequestFilter extends OncePerRequestFilter {
         boolean publicTemplate = request.getMethod().equals("GET")
                 && (path.equals("/api/v1/templates") || path.matches("/api/v1/templates/[^/]+/preview"));
         if (!publicTemplate) response.setHeader("Cache-Control", "private, no-store");
+        if (request.getMethod().equals("GET") && path.matches("/checkout/[^/]+")) {
+            response.setHeader("Referrer-Policy","no-referrer");
+            response.setHeader("Content-Security-Policy","default-src 'self'; script-src 'self' https://checkout.razorpay.com; "
+                    + "style-src 'self'; frame-src https://api.razorpay.com https://checkout.razorpay.com; "
+                    + "img-src 'self' data: blob:; connect-src 'self' https://api.razorpay.com https://checkout.razorpay.com; "
+                    + "base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+        }
+        if(request.getMethod().equals("POST") && path.matches("/api/v1/(orders(?:/[^/]+/verify)?|webhooks/razorpay)")
+                && !allow("billing:"+(path.startsWith("/api/v1/webhooks/")?"webhook:":"owner:")+request.getRemoteAddr(),
+                    path.startsWith("/api/v1/webhooks/")?180:24)) {
+            response.setHeader("Retry-After","60");
+            SecurityResponses.write(request,response,429,"Too many requests; retry later");
+            return;
+        }
         boolean publicWedding = path.startsWith("/api/v1/public/weddings/") || path.startsWith("/w/");
         boolean ownerWedding = path.matches("/api/v1/invitations/[^/]+/microsite(?:/.*)?");
         if (publicWedding || ownerWedding) {

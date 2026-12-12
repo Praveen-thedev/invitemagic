@@ -1,0 +1,10 @@
+{
+  "fixture": "FAKE_TEST",
+  "reference": "8d5cb801-827e-4c16-bc78-e1ca0edd1078",
+  "packageCode": "ESSENTIAL",
+  "amount": 23333,
+  "currency": "INR",
+  "state": "PAID",
+  "fulfillment": "SUBMITTED",
+  "paidAt": "2026-12-09T17:14:22.333003Z"
+}

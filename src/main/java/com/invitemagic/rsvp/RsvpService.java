@@ -1,5 +1,7 @@
 package com.invitemagic.rsvp;
 import com.invitemagic.auth.CurrentCustomer;
+import com.invitemagic.billing.ProjectAccess;
+import static com.invitemagic.billing.BillingSettings.Capability.RSVP;
 import com.invitemagic.invitation.*;
 import com.invitemagic.sharing.InvitationShareService;
 import org.springframework.stereotype.Service;
@@ -17,12 +19,15 @@ public class RsvpService {
     private final CurrentCustomer current;
     private final InvitationShareService shares;
     private final com.invitemagic.guest.InvitationGuestRepository guests;
-    public RsvpService(InvitationRsvpRepository responses,RsvpSettingsRepository settings,InvitationRepository invitations,CurrentCustomer current,InvitationShareService shares,com.invitemagic.guest.InvitationGuestRepository guests) {
+    private final ProjectAccess access;
+    public RsvpService(InvitationRsvpRepository responses,RsvpSettingsRepository settings,InvitationRepository invitations,CurrentCustomer current,InvitationShareService shares,com.invitemagic.guest.InvitationGuestRepository guests,ProjectAccess access) {
         this.responses=responses; this.settings=settings; this.invitations=invitations; this.current=current; this.shares=shares; this.guests=guests;
+        this.access=access;
     }
     @Transactional
     public RsvpDtos.Acknowledgement submitGuest(String token,com.invitemagic.guest.GuestDtos.Reply reply) {
         var share=shares.guestAccessForWrite(token); var invitation=share.getInvitation();
+        if(!access.allowsInvitation(invitation.getId(),RSVP)) throw new ResponseStatusException(HttpStatus.CONFLICT,"RSVP submissions are closed");
         var guest=guests.findByIdAndInvitationIdAndDeletedFalse(share.getGuestId(),invitation.getId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Shared invitation not found"));
         var config=settings.findById(invitation.getId()).orElseGet(()->new RsvpSettings(invitation.getId()));
         if(!config.isEnabled() || (config.getDeadline()!=null&&!config.getDeadline().isAfter(Instant.now())))
@@ -45,6 +50,7 @@ public class RsvpService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Idempotency-Key must be a UUID");
         }
         Invitation invitation=shares.invitationForRsvp(token);
+        if(!access.allowsInvitation(invitation.getId(),RSVP)) throw new ResponseStatusException(HttpStatus.CONFLICT,"RSVP submissions are closed");
         String hash;
         try { hash=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(key.toLowerCase(java.util.Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII))); }
@@ -80,6 +86,7 @@ public class RsvpService {
     @Transactional
     public RsvpDtos.Settings configure(Long id,RsvpDtos.Settings request) {
         invitations.findOwnedForUpdate(id,current.customerId()).orElseThrow(()->current.notFound(id));
+        if(request.enabled()) access.requireInvitation(id,RSVP);
         RsvpSettings config=settings.findById(id).orElseGet(()->new RsvpSettings(id));
         config.configure(request.enabled(),request.deadline(),request.maxPartySize()); settings.save(config);
         return request;

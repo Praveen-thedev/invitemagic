@@ -8,6 +8,8 @@ import {VideoRenderPanel} from '../cinematic/VideoRenderPanel';
 import {whatsappUrl} from '../messaging/InvitationMessaging';
 import {CoupleStep,DesignStep,EventsStep,PersonalizeStep} from './StudioSteps';
 import {DesignPersonalization} from './DesignPersonalization';
+import {billingApi} from '../billing/billingApi';
+import {requiredBenefits} from '../billing/CheckoutPage';
 import {steps,studioApi,studioPath,type Draft,type Payload,type Reviewed,type Step} from './studioApi';
 import {useStudioDraft} from './useStudioDraft';
 
@@ -249,6 +251,10 @@ function ReviewStep({id,value,result,requestReview,chooseHashtag,submit}:{
   id:string;value:Payload;result:Reviewed|null;requestReview:()=>void;chooseHashtag:(hashtag:string)=>void;submit:()=>void;
 }){
   const {t}=useLocale();
+  const access=useQuery({queryKey:['billing-access',id],queryFn:()=>billingApi.entitlements(id),staleTime:0});
+  const templates=useQuery({queryKey:['templates'],queryFn:api.templates,enabled:access.data?.required===true});
+  const needs=requiredBenefits(value,!!templates.data?.find(item=>item.templateCode===value.cardTemplate)?.family);
+  const needsCheckout=access.data?.required && !needs.every(feature=>access.data.capabilities.includes(feature));
   const [scene,setScene]=useState('');
   const active=result?.storyboard?.scenes.find(item=>item.sceneKey===scene)??result?.storyboard?.scenes[0];
   return <div className="studio-layout studio-review">
@@ -278,8 +284,11 @@ function ReviewStep({id,value,result,requestReview,chooseHashtag,submit}:{
         {result.storyboard?.warnings.includes('UNSUPPORTED_GLYPHS')&&<p>{t('studio.glyphs')}</p>}
         {value.format==='BOTH'&&!result.rendererAvailable&&<p className="notice">{t('studio.videoUnavailable')}</p>}
         <p>{t('studio.reviewHelp')}</p>
-        <button type="button" className="button" disabled={value.format==='BOTH'&&!result.rendererAvailable}
-          onClick={submit}>{t('studio.generate')}</button>
+        <Alert error={access.error||templates.error}/>
+        {needsCheckout?<Link className="button" to={'/checkout/'+id}>{t('billing.choose')}</Link>:
+          <button type="button" className="button" disabled={access.isPending||access.isError||
+            (access.data?.required===true&&!templates.data)||(value.format==='BOTH'&&!result.rendererAvailable)}
+            onClick={submit}>{t('studio.generate')}</button>}
       </>}
     </div>
     {result&&<aside className="studio-previews">

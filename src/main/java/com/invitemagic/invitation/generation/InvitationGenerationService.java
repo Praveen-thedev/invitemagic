@@ -30,14 +30,16 @@ public class InvitationGenerationService {
     private final GenerationProperties policy;
     private final Clock clock;
     private final Validator validator;
+    private final com.invitemagic.billing.ProjectAccess access;
     private final Semaphore renders;
     private final Set<Long> localRenders=ConcurrentHashMap.newKeySet();
     public InvitationGenerationService(CurrentCustomer current,TemplateService templates,GenerationTransactions transactions,
             GenerationFiles files,InvitationRenderer renderer,GenerationHeartbeat heartbeat,GenerationPublisher publisher,GenerationProperties policy,
-            @Qualifier("generationClock") Clock clock,Validator validator) {
+            @Qualifier("generationClock") Clock clock,Validator validator,com.invitemagic.billing.ProjectAccess access) {
         this.current=current; this.templates=templates; this.transactions=transactions; this.files=files;
         this.renderer=renderer; this.heartbeat=heartbeat; this.publisher=publisher; this.policy=policy; this.clock=clock; this.validator=validator;
         renders=new Semaphore(policy.maxConcurrentRenders());
+        this.access=access;
     }
     @Transactional(propagation=Propagation.NOT_SUPPORTED)
     public InvitationResponse create(CreateInvitationRequest request,String key) {
@@ -46,14 +48,29 @@ public class InvitationGenerationService {
 
     @Transactional(propagation=Propagation.NOT_SUPPORTED)
     public InvitationResponse create(CreateInvitationRequest request,String key,Art art) {
+        return createInternal(request,key,art,null);
+    }
+
+    @Transactional(propagation=Propagation.NOT_SUPPORTED)
+    public InvitationResponse createStudio(CreateInvitationRequest request,String key,Art art,java.util.UUID draft) {
+        return createInternal(request,key,art,java.util.Objects.requireNonNull(draft));
+    }
+
+    private InvitationResponse createInternal(CreateInvitationRequest request,String key,Art art,java.util.UUID draft) {
         Long customer=current.customerId();
         if (!validator.validate(request).isEmpty()) throw error(400,"Invalid invitation request");
         String keyHash=GenerationRequest.keyHash(key,policy.requireKey());
         GenerationRequest data=GenerationRequest.of(request,art==null?null:art.design());
-        String fingerprint=data.fingerprint();
+        boolean paidStudio=draft!=null && access.draft(draft).required();
+        String fingerprint=paidStudio?data.projectFingerprint(draft):data.fingerprint();
         var prior=transactions.inspect(customer,keyHash,fingerprint);
         if (prior!=null && (prior.state().equals("GENERATED") || localRenders.contains(prior.operationId())
                 || (prior.state().equals("PROCESSING") && prior.leaseUntil().isAfter(clock.instant())))) return response(prior);
+        boolean protectedProject=access.newProjectsRequirePayment();
+        if(draft!=null) {
+            access.requireDraft(draft,com.invitemagic.billing.ProjectAccess.requirements(data.code(),false,art!=null));
+            protectedProject=paidStudio;
+        } else if(prior==null) access.requireLegacyCard(data.code());
         if (!renders.tryAcquire()) throw error(503,"Invitation generation capacity reached; retry with the same key");
         GenerationTransactions.Snapshot claim=null;
         try {
@@ -62,7 +79,7 @@ public class InvitationGenerationService {
             renderer.preflightLayout(data.renderEvent(),data.code(),data.language(),data.design());
             GenerationTransactions.Claim reservation=null;
             for (int attempt=0;attempt<3;attempt++) {
-                try { reservation=transactions.claim(customer,keyHash,fingerprint,data,template); break; }
+                try { reservation=transactions.claim(customer,keyHash,fingerprint,data,template,draft,protectedProject); break; }
                 catch (DataIntegrityViolationException | ConcurrencyFailureException | jakarta.persistence.LockTimeoutException | jakarta.persistence.PessimisticLockException e) {
                     if (attempt==2) throw error(503,"Creation reservation is busy; retry with the same key");
                 }

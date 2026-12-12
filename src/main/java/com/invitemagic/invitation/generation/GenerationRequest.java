@@ -40,6 +40,7 @@ public record GenerationRequest(String bride, String groom, LocalDate date, Stri
             return hash(HexFormat.of().formatHex(bytes.toByteArray()));
         } catch (IOException e) { throw new IllegalStateException(e); }
     }
+    public String projectFingerprint(UUID draft) { return hash(fingerprint()+":paid-project:"+draft); }
     public static String keyHash(String key, boolean required) {
         if (key == null) {
             if (required) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key is required");

@@ -10,6 +10,30 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class TemplatePreviewServiceTests {
+    @Test void standardThumbnailChecksActiveCatalogOnceAndPreservesCache() {
+        var templates = mock(TemplateService.class);
+        var template = mock(InvitationTemplate.class);
+        when(template.getTemplateCode()).thenReturn("ROYAL_GOLD");
+        when(templates.requireAvailableActiveTemplate("ROYAL_GOLD")).thenReturn(template);
+        var svg = mock(SvgTemplateRenderer.class);
+        when(svg.renderPreview("ROYAL_GOLD")).thenReturn("sample");
+        var png = mock(PreviewPngRenderer.class);
+        when(png.render("sample")).thenReturn(new byte[]{1});
+        var limits = PreviewProperties.defaults();
+        var previews = new TemplatePreviewService(templates, svg, png, new PreviewCache(limits), limits);
+        assertArrayEquals(new byte[]{1}, previews.collectionThumbnail("ROYAL_GOLD", CardLanguage.EN));
+        verify(templates, times(1)).requireAvailableActiveTemplate("ROYAL_GOLD");
+        assertArrayEquals(new byte[]{1}, previews.collectionThumbnail("ROYAL_GOLD", CardLanguage.EN));
+        verify(templates, times(2)).requireAvailableActiveTemplate("ROYAL_GOLD");
+        verify(png, times(1)).render("sample");
+
+        when(templates.requireAvailableActiveTemplate("ROYAL_GOLD"))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+        assertEquals(400, assertThrows(ResponseStatusException.class,
+                () -> previews.collectionThumbnail("ROYAL_GOLD", CardLanguage.EN)).getStatusCode().value());
+        verify(png, times(1)).render("sample");
+    }
+
     @Test void cacheHitsStillValidateActivityAndSvgRevisionChangesMissCache() {
         var templates = mock(TemplateService.class);
         var template = mock(InvitationTemplate.class);

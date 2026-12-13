@@ -69,11 +69,14 @@ public class SecurityConfiguration {
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(12); }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, UserAccountRepository users, JwtDecoder decoder,
+    SecurityFilterChain securityFilterChain(HttpSecurity http, UserAccountRepository users, JwtDecoder decoder, ClientAddress addresses,
             @Value("${management.server.port:-1}") int managementPort) throws Exception {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Credentials are exclusively explicit Authorization headers, never cookies or sessions.
                 .csrf(csrf -> csrf.disable())
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(hsts -> hsts.disable())
+                        .addHeaderWriter(new DocumentSecurityHeaders()))
                 .cors(Customizer.withDefaults())
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form.disable()).httpBasic(basic -> basic.disable()).logout(logout -> logout.disable())
@@ -132,7 +135,7 @@ public class SecurityConfiguration {
                                     new AccountPrincipal(account.getId(), account.getCustomer().getId()), null,
                                     List.of(new SimpleGrantedAuthority("ROLE_" + account.getRole().name())));
                         })))
-                .addFilterBefore(new AuthRequestFilter(), BearerTokenAuthenticationFilter.class);
+                .addFilterBefore(new AuthRequestFilter(addresses), BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 }

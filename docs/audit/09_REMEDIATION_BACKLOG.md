@@ -21,3 +21,13 @@ Ordered for a paying-customer launch. Priorities describe business risk, not pro
 | IM-R07 | P3 | Browser fixtures | The packaged playback assertion consumes a completed job from the Vite scenario on the shared invitation. Document the prerequisite in the runner or explicitly seed the packaged fixture. | Running the packaged suite independently can fail without exercising the intended playback path. | Low to medium / half day | Verify the packaged suite can run against a freshly provisioned fixture and still play an actual completed render. | Separate test-fixture change |
 
 The release sequence is IM-R01/R02, IM-A01/R03/R04, IM-A02 and capacity validation, then measured optimizations. The [defect register](02_BUG_REGISTER.md) captures reproducible evidence. The [optimization report](10_OPTIMIZATION_REPORT.md) records the changes executed.
+
+## Task 11B verification update
+
+| ID | Verified status | Outstanding release evidence |
+| --- | --- | --- |
+| IM-A01 | Implemented. Verified against Spring and real Nginx through direct, trusted single-hop and trusted two-hop paths. Forwarding spoof tests and independent customer quotas passed. | Confirm private listeners and named peer addresses on the approved Linux/TLS topology. |
+| IM-A02 | Implemented. Verified the 10 MiB Studio upload ceiling, retained 3 MiB general limit, authorization, file validation, concurrent valid uploads and edge queue limits. | Confirm the outer TLS edge applies the same route policy and the Linux temp volume has its approved quota. |
+| IM-SEC02 | Implemented. Verified enforcing document policies on Spring and Nginx, stricter guest and wedding boundaries, and simulated checkout through client-side navigation. | Run production HTTPS header checks and merchant test-mode validation with the real provider. |
+
+The original findings and approval gates remain above. See the [Task 11B implementation report](11B_SECURITY_HARDENING_REPORT.md) for the test evidence and remaining limits.

@@ -99,6 +99,12 @@ smoke_schema="${BASH_REMATCH[1]}"
 run_logged 'Build the backend image from the tested jar' docker build --tag "$backend_image" .
 run_logged 'Build the frontend image from the npm lockfile' docker build --tag "$frontend_image" frontend
 
+frontend=$(docker run -d --network "$network" -p 127.0.0.1::8080 \
+    --read-only --tmpfs /tmp:rw,nosuid,nodev,size=256m "$frontend_image")
+frontend_ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$frontend")
+[[ "$frontend_ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+run_logged 'Validate the frontend Nginx configuration' docker exec "$frontend" nginx -t
+
 backend=$(docker run -d --network "$network" --network-alias backend -p 127.0.0.1::8080 \
     --read-only --tmpfs /tmp:rw,nosuid,nodev \
     --tmpfs /var/lib/invitemagic/assets:rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=128m \
@@ -109,12 +115,10 @@ backend=$(docker run -d --network "$network" --network-alias backend -p 127.0.0.
     -e INVITEMAGIC_JDBC_URL="jdbc:mysql://mysql:3306/$smoke_schema?serverTimezone=UTC" \
     -e INVITEMAGIC_DB_USERNAME="$SPRING_DATASOURCE_USERNAME" \
     -e INVITEMAGIC_DB_PASSWORD="$SPRING_DATASOURCE_PASSWORD" \
+    -e INVITEMAGIC_TRUSTED_PROXY_ADDRESSES="$frontend_ip" \
     -e APP_VIDEO_ENABLED=true \
     -e INVITEMAGIC_JWT_SECRET="$(openssl rand -base64 32)" \
     "$backend_image")
-frontend=$(docker run -d --network "$network" -p 127.0.0.1::8080 \
-    --read-only --tmpfs /tmp:rw,nosuid,nodev "$frontend_image")
-
 frontend_address=$(docker port "$frontend" 8080/tcp)
 backend_address=$(docker port "$backend" 8080/tcp)
 [[ "$frontend_address" =~ ^127\.0\.0\.1:[0-9]+$ && "$backend_address" =~ ^127\.0\.0\.1:[0-9]+$ ]]
@@ -126,6 +130,13 @@ run_logged 'Verify video readiness in the non-root backend image' docker exec "$
 curl -fsS --max-time 10 "$origin/" >"$workspace/index"
 curl -fsS --max-time 10 "$origin/invitations/1/edit" >"$workspace/route"
 cmp "$workspace/index" "$workspace/route"
+curl -fsS --max-time 10 -D "$workspace/spa-headers" "$origin/checkout/synthetic" -o /dev/null
+grep -qi "^Content-Security-Policy:.*object-src 'none'" "$workspace/spa-headers"
+grep -qi '^Content-Security-Policy:.*checkout.razorpay.com' "$workspace/spa-headers"
+curl -fsS --max-time 10 -D "$workspace/guest-headers" "$origin/g/synthetic" -o /dev/null
+grep -qi "^Content-Security-Policy:.*script-src 'self';" "$workspace/guest-headers"
+grep -qi '^Referrer-Policy: no-referrer' "$workspace/guest-headers"
+! grep -qi '^Content-Security-Policy:.*razorpay.com' "$workspace/guest-headers"
 curl -fsS --max-time 10 "$origin/app.js" >"$workspace/app.js"
 [[ -s "$workspace/app.js" ]]
 curl -fsS --max-time 15 "$origin/api/v1/templates" >"$workspace/templates"
@@ -143,6 +154,13 @@ grep -qi '^X-Robots-Tag: noindex, nofollow' "$workspace/wedding-headers"
 curl -fsS --max-time 10 "$origin/api/v1/public/wedding-fonts/v1/lora.ttf" >"$workspace/wedding-font"
 [[ -s "$workspace/wedding-font" ]]
 [[ "$(status -H "Origin: $origin" -H 'Content-Type: application/json' -d '{}' "$origin/api/v1/auth/login")" == 400 ]]
+photo_route="$origin/api/v1/studio/drafts/00000000-0000-4000-8000-000000000001/photos"
+truncate -s 10485760 "$workspace/photo-edge-body"
+[[ "$(status -H 'Content-Type: application/octet-stream' --data-binary "@$workspace/photo-edge-body" "$photo_route")" == 401 ]]
+truncate -s 10485761 "$workspace/photo-edge-body"
+[[ "$(status -H 'Content-Type: application/octet-stream' --data-binary "@$workspace/photo-edge-body" "$photo_route")" == 413 ]]
+truncate -s 3145729 "$workspace/photo-edge-body"
+[[ "$(status -H 'Content-Type: application/json' --data-binary "@$workspace/photo-edge-body" "$origin/api/v1/auth/login")" == 413 ]]
 printf '%s\n' 'SPA fallback, proxy, rendering, private API, and management boundary passed.'
 
 docker exec --user 0:0 "$backend" chmod 0500 /var/lib/invitemagic/assets

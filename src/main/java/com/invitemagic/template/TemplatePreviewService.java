@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 
 @Service
 public class TemplatePreviewService {
@@ -47,9 +48,13 @@ public class TemplatePreviewService {
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public byte[] generatePreview(String templateCode, CardLanguage language) {
+        return renderPublicPreview(() -> templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode(), language);
+    }
+
+    private byte[] renderPublicPreview(Supplier<String> resolveCode, CardLanguage language) {
         if (!requests.tryAcquire()) throw PreviewPngRenderer.busy();
         try {
-            String code = templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
+            String code = resolveCode.get();
             String svg = language == CardLanguage.EN ? svgTemplateRenderer.renderPreview(code) : svgTemplateRenderer.renderPreview(code, language);
             if (svg.length() > limits.maxSvgBytes()) {
                 throw new org.springframework.web.server.ResponseStatusException(
@@ -68,10 +73,11 @@ public class TemplatePreviewService {
         return svgTemplateRenderer.studioRevision(code);
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public byte[] collectionThumbnail(String templateCode,CardLanguage language) {
         String code=templateService.requireAvailableActiveTemplate(templateCode).getTemplateCode();
         var family=PremiumFamilies.forCard(code);
-        if(family==null) return generatePreview(code,language);
+        if(family==null) return renderPublicPreview(() -> code,language);
         String path=PremiumFamilies.thumbnailResource(family,language.code());
         try(var input=new ClassPathResource(path).getInputStream()) {
             int maximum=128*1024;

@@ -15,6 +15,7 @@ class PaymentSettingsTests {
         assertThrows(IllegalArgumentException.class,()->settings("TEST","rzp_live_fixtureonly",key,webhook,null,List.of()));
         assertThrows(IllegalArgumentException.class,()->settings("TEST",testKey,key,"",null,List.of()));
         assertThrows(IllegalArgumentException.class,()->settings("TEST",testKey,key,key,null,List.of()));
+        assertThrows(IllegalArgumentException.class,()->settings("TEST",testKey,key,webhook,key,List.of()));
         assertThrows(IllegalArgumentException.class,()->settings("DISABLED",null,null,null,null,
                 List.of(new BillingSettings.Plan("ROYAL",1,200,0))));
         assertThrows(IllegalArgumentException.class,()->settings("DISABLED",null,null,null,null,

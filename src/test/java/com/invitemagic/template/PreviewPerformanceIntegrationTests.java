@@ -97,6 +97,15 @@ class PreviewPerformanceIntegrationTests {
         verify(png, times(1)).render(sample);
     }
 
+    @Test void standardThumbnailSuspendsCallerTransactionBeforeRendering() {
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+            assertTrue(previews.collectionThumbnail("ROYAL_GOLD", CardLanguage.EN).length > 0);
+            assertTrue(TransactionSynchronizationManager.isActualTransactionActive());
+        });
+        verify(png, times(1)).render(sample);
+    }
+
     @Test void sixConcurrentServiceRequestsCoalesceWithoutDatabaseTransaction() throws Exception {
         var barrier = new CyclicBarrier(6);
         try (var pool = Executors.newFixedThreadPool(6)) {

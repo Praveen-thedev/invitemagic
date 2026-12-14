@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -25,13 +26,16 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import static com.invitemagic.billing.FakePaymentGateway.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 @SpringBootTest(properties={"app.billing.mode=DISABLED","app.billing.checkout-enabled=true","app.billing.required=true",
+        "spring.datasource.hikari.connection-init-sql=SET time_zone = '+05:30'",
         "app.billing.plans[0].code=ESSENTIAL","app.billing.plans[0].version=4","app.billing.plans[0].amount=23333",
         "app.billing.plans[1].code=ROYAL","app.billing.plans[1].version=4","app.billing.plans[1].amount=55555",
-        "app.billing.plans[1].hosting-days=90"})
+        "app.billing.plans[1].hosting-days=90","app.generation.retry-backoff-seconds=0",
+        "app.billing.plans[2].code=PREMIUM","app.billing.plans[2].version=4","app.billing.plans[2].amount=45555"})
 @ContextConfiguration(initializers=AuthTestInitializer.class)
 @Import(BillingFixture.class)
 class BillingIntegrationTests {
@@ -44,6 +48,10 @@ class BillingIntegrationTests {
     @Autowired FakePaymentGateway gateway;
     @Autowired BillingRecovery recovery;
     @Autowired JdbcTemplate db;
+    @MockitoSpyBean com.invitemagic.rendering.InvitationRenderer renderer;
+    @MockitoSpyBean com.invitemagic.cinematic.StudioCinema cinema;
+    private static final java.util.concurrent.atomic.AtomicInteger CLIENTS=new java.util.concurrent.atomic.AtomicInteger();
+    private final String client="192.0.2."+CLIENTS.incrementAndGet();
     MockMvc mvc;
 
     @BeforeEach void setup() {
@@ -107,6 +115,10 @@ class BillingIntegrationTests {
         String webhookSignature=signature(WEBHOOK_SECRET,payload.getBytes(StandardCharsets.UTF_8));
         webhook(event,payload,webhookSignature,204);
         webhook(event,payload,webhookSignature,204);
+        assertEquals(1,db.queryForObject("""
+                SELECT COUNT(*) FROM billing_webhook_inbox WHERE event_id=?
+                AND created_at<=UTC_TIMESTAMP(6) AND (tries>0 OR next_check<=UTC_TIMESTAMP(6))
+                """,Integer.class,event));
         webhook(event,payload+" ",signature(WEBHOOK_SECRET,(payload+" ").getBytes(StandardCharsets.UTF_8)),409);
         gateway.ledger.put(payment,new PaymentGateway.Payment(payment,external,23333,"INR","captured",0,true));
         try(var executor=Executors.newFixedThreadPool(2)) {
@@ -116,6 +128,11 @@ class BillingIntegrationTests {
             assertEquals("PAID",b.get(15,TimeUnit.SECONDS).path("state").asString());
         }
         assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM billing_grants WHERE order_id=?",Integer.class,id));
+        assertEquals("DONE",db.queryForObject("SELECT state FROM billing_webhook_inbox WHERE event_id=?",String.class,event));
+        assertEquals(1,db.queryForObject("""
+                SELECT COUNT(*) FROM billing_orders o JOIN billing_attempts a ON a.order_id=o.id
+                WHERE o.id=? AND o.created_at<=o.paid_at AND a.updated_at<=UTC_TIMESTAMP(6)
+                """,Integer.class,id));
         gateway.ledger.put(payment,new PaymentGateway.Payment(payment,external,23333,"INR","failed",0,false));
         assertEquals("PAID",call(post(ORDERS+"/"+id+"/verify"),owner,callback,200).path("state").asString());
         String duplicate="pay_duplicate"+UUID.randomUUID().toString().replace("-","");
@@ -174,6 +191,105 @@ class BillingIntegrationTests {
         assertEquals("PAID",call(get(ORDERS+"/"+id),owner,null,200).path("order").path("state").asString());
     }
 
+    @Test void failedAttemptDoesNotUnlockTheProjectOrCreateAnotherOrder() throws Exception {
+        String owner=actor();
+        var project=draft(owner);
+        var order=reserve(owner,project,UUID.randomUUID());
+        String external=order.path("checkout").path("providerOrder").asString();
+        String payment="pay_"+UUID.randomUUID().toString().replace("-","");
+        gateway.ledger.put(payment,new PaymentGateway.Payment(payment,external,23333,"INR","failed",0,false));
+        var result=call(post(ORDERS+"/"+order.path("id").asString()+"/verify"),owner,
+                Map.of("paymentId",payment,"signature",callbackSignature(external,payment)),200);
+        assertEquals("CHECKOUT_READY",result.path("state").asString());
+        assertEquals(0,call(get(STUDIO+"/"+project.id()+"/entitlements"),owner,null,200).path("capabilities").size());
+        assertEquals(order.path("id"),reserve(owner,project,UUID.randomUUID()).path("id"));
+    }
+
+    @Test void expiredFinalClaimsStopAtTheRetryLimitAfterRestart() throws Exception {
+        String owner=actor();
+        var order=reserve(owner,draft(owner),UUID.randomUUID());
+        String id=order.path("id").asString();
+        String external=order.path("checkout").path("providerOrder").asString();
+        String event="evt_"+UUID.randomUUID();
+        String raw=json.writeValueAsString(Map.of("event","payment.failed","payload",
+                Map.of("payment",Map.of("entity",Map.of("id","pay_exhausted","order_id",external)))));
+        webhook(event,raw,signature(WEBHOOK_SECRET,raw.getBytes(StandardCharsets.UTF_8)),204);
+        db.update("UPDATE billing_webhook_inbox SET tries=16,next_check=UTC_TIMESTAMP(6) WHERE event_id=?",event);
+        db.update("UPDATE billing_orders SET polls=16,next_check=UTC_TIMESTAMP(6) WHERE id=?",id);
+        recovery.tick();
+        recovery.tick();
+        assertEquals(1,db.queryForObject("""
+                SELECT COUNT(*) FROM billing_orders WHERE id=? AND polls=16 AND state='REVIEW_REQUIRED'
+                AND review_reason='CHECKS_EXHAUSTED' AND next_check IS NULL
+                """,Integer.class,id));
+        assertEquals(1,db.queryForObject("""
+                SELECT COUNT(*) FROM billing_webhook_inbox WHERE event_id=? AND tries=16
+                AND state='REVIEW' AND next_check IS NULL
+                """,Integer.class,event));
+        assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM billing_grants WHERE order_id=?",Integer.class,id));
+    }
+
+    @Test void paidCardRetriesTheSameSubmissionAfterRenderFailure() throws Exception {
+        String owner=actor();
+        var project=draft(owner);
+        var order=reserve(owner,project,UUID.randomUUID());
+        settle(owner,order);
+        int creates=gateway.calls.get();
+        var key=UUID.randomUUID();
+        var submit=Map.of("revision",project.revision(),"fingerprint",project.hash());
+        String route=STUDIO+"/"+project.id()+"/finalize";
+        doThrow(new java.io.IOException("Synthetic render failure")).doCallRealMethod()
+                .when(renderer).render(any(),anyLong(),anyString(),any());
+        call(post(route).header("Idempotency-Key",key),owner,submit,503);
+        assertEquals("PAID",call(get(ORDERS+"/"+order.path("id").asString()),owner,null,200)
+                .path("order").path("state").asString());
+        var result=call(post(route).header("Idempotency-Key",key),owner,submit,202);
+        assertEquals("SUBMITTED",result.path("status").asString());
+        var replay=call(post(route).header("Idempotency-Key",key),owner,submit,202);
+        assertEquals(result.path("invitationId"),replay.path("invitationId"));
+        assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM invitations WHERE billing_project=?",Integer.class,project.id()));
+        assertEquals(creates,gateway.calls.get());
+    }
+
+    @Test void tierGrantsStayOnThePurchasedProjectAndOnlyHostingExpires() throws Exception {
+        doReturn(true).when(cinema).available();
+        String owner=actor();
+        for(String code:java.util.List.of("PREMIUM","ROYAL")) {
+            var project=draft(owner);
+            var request=new java.util.HashMap<>(body(project,4));
+            request.put("packageCode",code);
+            var order=call(post(ORDERS).header("Idempotency-Key",UUID.randomUUID()),owner,request,200);
+            String route=STUDIO+"/"+project.id()+"/entitlements";
+            assertEquals(0,call(get(route),owner,null,200).path("capabilities").size());
+            settle(owner,order);
+            var access=call(get(route),owner,null,200).path("capabilities");
+            assertEquals(code.equals("ROYAL")?6:3,access.size());
+            assertTrue(access.toString().contains("VIDEO"));
+            assertTrue(access.toString().contains("PREMIUM_TEMPLATE"));
+            if(code.equals("ROYAL")) {
+                String id=order.path("id").asString();
+                assertEquals(2,db.update("""
+                        UPDATE billing_grants SET expires_at=TIMESTAMPADD(SECOND,-1,UTC_TIMESTAMP(6))
+                        WHERE order_id=? AND capability IN ('WEBSITE','RSVP')
+                        AND expires_at BETWEEN TIMESTAMPADD(DAY,89,UTC_TIMESTAMP(6)) AND TIMESTAMPADD(DAY,91,UTC_TIMESTAMP(6))
+                        """,id));
+                var remaining=call(get(route),owner,null,200).path("capabilities");
+                assertEquals(4,remaining.size());
+                assertFalse(remaining.toString().contains("WEBSITE"));
+                assertFalse(remaining.toString().contains("RSVP"));
+            }
+        }
+    }
+
+    private void settle(String owner,JsonNode order) throws Exception {
+        String external=order.path("checkout").path("providerOrder").asString();
+        String payment="pay_"+UUID.randomUUID().toString().replace("-","");
+        gateway.ledger.put(payment,new PaymentGateway.Payment(payment,external,order.path("amount").asLong(),"INR","captured",0,true));
+        var result=call(post(ORDERS+"/"+order.path("id").asString()+"/verify"),owner,
+                Map.of("paymentId",payment,"signature",callbackSignature(external,payment)),200);
+        assertEquals("PAID",result.path("state").asString());
+    }
+
     private void due(String id) { db.update("UPDATE billing_orders SET next_check=UTC_TIMESTAMP(6) WHERE id=?",id); }
     private JsonNode reserve(String owner,Draft draft,UUID key) throws Exception {
         return call(post(ORDERS).header("Idempotency-Key",key),owner,body(draft,4),200);
@@ -205,6 +321,7 @@ class BillingIntegrationTests {
         assertEquals(wanted,result.getStatus(),()->new String(result.getContentAsByteArray(),StandardCharsets.UTF_8));
     }
     private JsonNode call(MockHttpServletRequestBuilder request,String owner,Object body,int wanted) throws Exception {
+        request.with(servlet->{ servlet.setRemoteAddr(client); return servlet; });
         if(owner!=null) request.header("Authorization",owner);
         if(body!=null) request.contentType("application/json").content(json.writeValueAsBytes(body));
         var result=mvc.perform(request).andReturn().getResponse();

@@ -32,7 +32,8 @@ public record BillingSettings(String mode, boolean checkoutEnabled, boolean requ
         if(!List.of("DISABLED","TEST").contains(mode)) throw new IllegalArgumentException("Only Razorpay test mode is supported");
         if(mode.equals("TEST") && (keyId==null || !keyId.matches("rzp_test_[A-Za-z0-9]{6,64}")
                 || !secret(keySecret) || !secret(webhookSecret) || keySecret.equals(webhookSecret)
-                || (previousWebhookSecret!=null && !previousWebhookSecret.isBlank() && !secret(previousWebhookSecret))))
+                || (previousWebhookSecret!=null && !previousWebhookSecret.isBlank()
+                    && (!secret(previousWebhookSecret) || keySecret.equals(previousWebhookSecret)))))
             throw new IllegalArgumentException("Complete and distinct Razorpay test credentials are required");
         if((checkoutEnabled || required) && plans.isEmpty()) throw new IllegalArgumentException("Configure billing packages");
         if(plans.stream().map(Plan::code).distinct().count()!=plans.size()

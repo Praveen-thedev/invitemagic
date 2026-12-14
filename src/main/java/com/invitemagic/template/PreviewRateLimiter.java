@@ -1,6 +1,7 @@
 package com.invitemagic.template;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.invitemagic.auth.ClientAddress;
 import com.invitemagic.auth.CustomerMessages;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -14,15 +15,19 @@ public class PreviewRateLimiter implements HandlerInterceptor {
     private final LinkedHashMap<String, Window> clients = new LinkedHashMap<>();
     private final PreviewProperties limits;
     private final LongSupplier nanos;
-    public PreviewRateLimiter(PreviewProperties limits) { this(limits, System::nanoTime); }
-    PreviewRateLimiter(PreviewProperties limits, LongSupplier nanos) { this.limits = limits; this.nanos = nanos; }
+    private final ClientAddress addresses;
+    PreviewRateLimiter(PreviewProperties limits, ClientAddress addresses) { this(limits, System::nanoTime, addresses); }
+    PreviewRateLimiter(PreviewProperties limits, LongSupplier nanos, ClientAddress addresses) {
+        this.limits = limits;
+        this.nanos = nanos;
+        this.addresses = addresses;
+    }
 
     @Override public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws java.io.IOException {
         if (!request.getMethod().equals("GET") && !request.getMethod().equals("HEAD")) return true;
         response.setHeader("Cache-Control", "no-store");
-        // Never parse client-supplied Forwarded or X-Forwarded-For headers.
-        if (allow(request.getRemoteAddr())) return true;
+        if (allow(addresses.forRateLimit(request))) return true;
         response.setStatus(429);
         response.setHeader("Retry-After", Long.toString(limits.rateWindowSeconds()));
         response.setHeader("Cache-Control", "no-store");

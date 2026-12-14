@@ -98,8 +98,8 @@ public class BillingService {
             String id=UUID.randomUUID().toString();
             db.update("""
                     INSERT INTO billing_orders(id,draft_id,customer_id,provider,package_code,package_version,amount,currency,
-                        benefits,hosting_days,state,next_check)
-                    VALUES (?,?,?,?,?,?,?,'INR',?,?,'CREATED',TIMESTAMPADD(SECOND,60,UTC_TIMESTAMP(6)))
+                        benefits,hosting_days,state,next_check,created_at)
+                    VALUES (?,?,?,?,?,?,?,'INR',?,?,'CREATED',TIMESTAMPADD(SECOND,60,UTC_TIMESTAMP(6)),UTC_TIMESTAMP(6))
                     """,id,draft.toString(),owner,gateway.namespace(),code,version,plan.amount(),plan.mask(),plan.hostingDays());
             attachKey(owner,key,id,hash);
             return new Reservation(order(id,false),true);
@@ -197,8 +197,8 @@ public class BillingService {
                 return false;
             }
             db.update("""
-                    INSERT INTO billing_attempts(provider,payment_id,order_id,state)
-                    VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE payment_id=billing_attempts.payment_id
+                    INSERT INTO billing_attempts(provider,payment_id,order_id,state,updated_at)
+                    VALUES (?,?,?,?,UTC_TIMESTAMP(6)) ON DUPLICATE KEY UPDATE payment_id=billing_attempts.payment_id
                     """,order.provider(),evidence.id(),id,observed);
             var saved=db.queryForMap("""
                     SELECT order_id,state,amount_refunded FROM billing_attempts WHERE provider=? AND payment_id=? FOR UPDATE
@@ -211,10 +211,15 @@ public class BillingService {
             String prior=(String)saved.get("state");
             String next=rank(prior)>rank(observed)?prior:observed;
             if(refunded==order.amount()) next="REFUNDED";
-            db.update("UPDATE billing_attempts SET state=?,amount_refunded=? WHERE provider=? AND payment_id=?",
-                    next,refunded,order.provider(),evidence.id());
+            if(!next.equals(prior) || refunded!=((Number)saved.get("amount_refunded")).longValue()) {
+                db.update("""
+                        UPDATE billing_attempts SET state=?,amount_refunded=?,updated_at=UTC_TIMESTAMP(6)
+                        WHERE provider=? AND payment_id=?
+                        """,next,refunded,order.provider(),evidence.id());
+            }
             if(refunded>0) db.update("""
-                    INSERT INTO billing_refund_observations(provider,payment_id,amount_refunded) VALUES (?,?,?)
+                    INSERT INTO billing_refund_observations(provider,payment_id,amount_refunded,observed_at)
+                    VALUES (?,?,?,UTC_TIMESTAMP(6))
                     ON DUPLICATE KEY UPDATE amount_refunded=billing_refund_observations.amount_refunded
                     """,order.provider(),evidence.id(),refunded);
             if(!"CAPTURED".equals(next) && !"REFUNDED".equals(next)) {

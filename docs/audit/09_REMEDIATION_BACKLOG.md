@@ -31,3 +31,7 @@ The release sequence is IM-R01/R02, IM-A01/R03/R04, IM-A02 and capacity validati
 | IM-SEC02 | Implemented. Verified enforcing document policies on Spring and Nginx, stricter guest and wedding boundaries, and simulated checkout through client-side navigation. | Run production HTTPS header checks and merchant test-mode validation with the real provider. |
 
 The original findings and approval gates remain above. See the [Task 11B implementation report](11B_SECURITY_HARDENING_REPORT.md) for the test evidence and remaining limits.
+
+## Task 11C verification update
+
+IM-R03 passed local acceptance on the integrated Task 11B baseline in `fix/coordinated-disaster-recovery`. A fresh MySQL instance and isolated media roots recovered a quiesced V010 checkpoint with the originals offline. Paid and pending orders, the signed synthetic inbox, grants, private media, Studio drafts, the microsite, RSVP and interrupted or queued rendering were verified. The restored pending order reconciled idempotently with fake-provider evidence. An interrupted restore was refused on reuse and succeeded on a newly initialized target. Production remains gated on Linux containers and symlinks, HTTPS, encrypted off-site operations, retention and restore at representative scale, and authorized merchant reconciliation. Deployments with legacy Flyway baseline rows require a separately validated recovery procedure. [Task 11C verification](11C_DISASTER_RECOVERY_REPORT.md)

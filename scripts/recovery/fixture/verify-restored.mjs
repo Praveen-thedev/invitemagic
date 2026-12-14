@@ -34,12 +34,30 @@ assert.equal(paid.order.amount, 55555);
 assert.equal(paid.attempts.length, 1);
 const pending = await (await request('/api/v1/orders/' + state.pending.id, 200, {headers:owner})).json();
 assert.equal(pending.order.state, state.pending.state);
+assert.equal(pending.order.checkout, null);
 const replay = await (await request(state.route + '/finalize', 202,
   post(state.confirmation, { ...owner, ...state.finalizeKey }))).json();
 assert.equal(replay.invitationId, draft.invitationId);
 assert.equal(replay.videoJobId, draft.videoJobId);
 const orderHistory = await (await request('/api/v1/orders', 200, {headers:owner})).json();
 assert.equal(orderHistory.orders.length, 2);
+
+// An eligible new project must still require payment during the pause.
+const fresh = await (await request('/api/v1/studio/drafts', 201, post({}, owner))).json();
+const freshRoute = '/api/v1/studio/drafts/' + fresh.id;
+const payload = { ...fresh.payload, format:'CARD', cardTemplate:'ROYAL_GOLD',
+  bride:'Sample', groom:'Partner', date:'2099-05-10', venue:'Test Garden' };
+const saved = await (await request(freshRoute, 200, {
+  ...post({revision:fresh.revision, step:'review', payload}, owner), method:'PUT',
+})).json();
+const review = await (await request(freshRoute + '/preview', 200, post({revision:saved.revision}, owner))).json();
+const submission = {revision:saved.revision, fingerprint:review.fingerprint};
+await request('/api/v1/orders', 503, post({
+  ...submission, draft:fresh.id, packageCode:'ESSENTIAL', packageVersion:4,
+}, {...owner, 'Idempotency-Key':randomUUID()}));
+await request(freshRoute + '/finalize', 402, post(submission, {...owner, 'Idempotency-Key':randomUUID()}));
+assert.equal((await (await request(freshRoute + '/order', 200, {headers:owner})).json()).order, null);
+console.log('PASS paused checkout rejected new purchase and unpaid generation without reserving an order');
 
 for (const [name, route] of [['royal.png',state.invitation+'/image'],['royal.pdf',state.invitation+'/pdf'],
     ['royal.mp4',state.film+'/download']]) {

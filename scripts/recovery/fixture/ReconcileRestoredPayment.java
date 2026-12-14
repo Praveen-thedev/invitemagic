@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.time.Duration;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -32,6 +33,8 @@ public class ReconcileRestoredPayment {
             var db = context.getBean(JdbcTemplate.class);
             var gateway = context.getBean(FakePaymentGateway.class);
             var recovery = context.getBean(BillingRecovery.class);
+            require(!context.getBean(BillingService.class).packages().checkoutAvailable(),
+                    "Reconciliation requires checkout to remain paused");
             var row = db.queryForMap("SELECT provider_order,amount,currency,benefits FROM billing_orders"
                     + " WHERE id=? AND provider='FAKE_TEST' AND state IN ('CHECKOUT_READY','PENDING')", order);
             String providerOrder = Objects.requireNonNull((String) row.get("provider_order"));
@@ -43,7 +46,14 @@ public class ReconcileRestoredPayment {
                     (String) row.get("currency"), "captured", 0, true);
             gateway.ledger.put(payment.id(), payment);
             makeDue(db, order);
-            recovery.tick();
+            // Prove that Spring scheduled recovery after restart, before forcing a replay.
+            long started = System.nanoTime();
+            while (!"PAID".equals(db.queryForObject("SELECT state FROM billing_orders WHERE id=?", String.class, order))) {
+                require(System.nanoTime() - started < Duration.ofSeconds(45).toNanos(),
+                        "Scheduled reconciliation did not settle the pending order");
+                Thread.sleep(250);
+            }
+            System.out.println("PASS scheduled recovery settled the restored order with checkout paused");
             makeDue(db, order);
             recovery.tick();
             require("PAID".equals(db.queryForObject("SELECT state FROM billing_orders WHERE id=?", String.class, order))

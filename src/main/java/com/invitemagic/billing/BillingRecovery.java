@@ -66,7 +66,8 @@ class BillingRecovery {
         String digest=hash(body);
         tx.executeWithoutResult(status->{
             db.update("""
-                    INSERT INTO billing_webhook_inbox(provider,event_id,digest,provider_order,payment_id) VALUES (?,?,?,?,?)
+                    INSERT INTO billing_webhook_inbox(provider,event_id,digest,provider_order,payment_id,next_check,created_at)
+                    VALUES (?,?,?,?,?,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))
                     ON DUPLICATE KEY UPDATE event_id=billing_webhook_inbox.event_id
                     """,gateway.namespace(),id,digest,order,payment);
             String prior=db.queryForObject("SELECT digest FROM billing_webhook_inbox WHERE provider=? AND event_id=?",
@@ -88,6 +89,14 @@ class BillingRecovery {
                 WHERE provider=? AND next_check<=UTC_TIMESTAMP(6) ORDER BY next_check,event_id LIMIT 5
                 """,(rs,i)->new Event(rs.getString(1),rs.getString(2),rs.getString(3),rs.getInt(4)),gateway.namespace());
         for(var event:events) {
+            // A worker can stop after persisting its final claim and before scheduling the outcome.
+            if(event.tries()>=MAX_ATTEMPTS) {
+                db.update("""
+                        UPDATE billing_webhook_inbox SET state='REVIEW',next_check=NULL
+                        WHERE provider=? AND event_id=? AND tries=? AND next_check<=UTC_TIMESTAMP(6)
+                        """,gateway.namespace(),event.id(),event.tries());
+                continue;
+            }
             int claimed=db.update("""
                     UPDATE billing_webhook_inbox SET tries=tries+1,next_check=TIMESTAMPADD(SECOND,90,UTC_TIMESTAMP(6))
                     WHERE provider=? AND event_id=? AND next_check<=UTC_TIMESTAMP(6) AND tries=?
@@ -123,6 +132,14 @@ class BillingRecovery {
                 ORDER BY next_check,id LIMIT 5
                 """,BillingService::row,gateway.namespace());
         for(var order:orders) {
+            if(order.polls()>=MAX_ATTEMPTS) {
+                db.update("""
+                        UPDATE billing_orders SET state='REVIEW_REQUIRED',next_check=NULL,
+                            review_reason=COALESCE(review_reason,'CHECKS_EXHAUSTED')
+                        WHERE id=? AND polls=? AND next_check<=UTC_TIMESTAMP(6) AND state<>'PAID'
+                        """,order.id(),order.polls());
+                continue;
+            }
             int claimed=db.update("""
                     UPDATE billing_orders SET polls=polls+1,next_check=TIMESTAMPADD(SECOND,120,UTC_TIMESTAMP(6))
                     WHERE id=? AND polls=? AND next_check<=UTC_TIMESTAMP(6)
